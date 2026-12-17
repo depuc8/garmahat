@@ -5,6 +5,7 @@ SIMPHONE#<id>/META (role and number lookup). Run by the orchestrator: `make seed
 """
 
 import os
+from typing import Any
 
 import boto3
 
@@ -19,16 +20,31 @@ PHONES = [
 ]
 
 
+def seed_phones(table: Any) -> None:
+    for pid, label, role, number, language in PHONES:
+        assert number.startswith("+91 00000 0"), "fake range only"
+        common = {"label": label, "role": role, "number": number, "language": language}
+        rows = (
+            {"PK": "SIMPHONES", "SK": f"PHONE#{pid}", **common},
+            {"PK": f"SIMPHONE#{pid}", "SK": "META", "type": "SimPhone", **common},
+        )
+        for row in rows:
+            put_new(table, row)
+
+
+def put_new(table: Any, row: dict) -> None:
+    try:
+        table.put_item(Item=row, ConditionExpression="attribute_not_exists(PK)")
+    except table.meta.client.exceptions.ConditionalCheckFailedException:
+        pass
+
+
 def main() -> None:
     table = boto3.resource("dynamodb", region_name="ap-south-1").Table(
         os.environ.get("TABLE_NAME", "gm-dev-core")
     )
-    for pid, label, role, number, language in PHONES:
-        assert number.startswith("+91 00000 0"), "fake range only"
-        common = {"label": label, "role": role, "number": number, "language": language}
-        table.put_item(Item={"PK": "SIMPHONES", "SK": f"PHONE#{pid}", **common})
-        table.put_item(Item={"PK": f"SIMPHONE#{pid}", "SK": "META", "type": "SimPhone", **common})
-    print(f"seeded {len(PHONES)} simulated phones")
+    seed_phones(table)
+    print(f"Seeded {len(PHONES)} Simulated phone fixtures")
 
 
 if __name__ == "__main__":

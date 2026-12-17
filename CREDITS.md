@@ -25,6 +25,7 @@ in the same pull request that adds it.
 | Name | Licence / terms | Purpose |
 |---|---|---|
 | MapLibre demo style (demotiles.maplibre.org) | Free demo style, Natural Earth public-domain data | Placeholder basemap for simulator v0; replace with Amazon Location |
+| Open-Meteo | CC BY 4.0 data | Patna zone weather forecasts |
 
 ## Fonts, icons and assets
 

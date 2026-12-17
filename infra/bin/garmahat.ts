@@ -22,7 +22,7 @@ export function createApp(region: string = process.env.CDK_DEFAULT_REGION || dev
     ...props, table: data.coreTable, dataKey, phoneHashPepper, alarmTopic,
   });
   const inboundTopic = channels.inboundTopic;
-  new CoreStack(app, "Core", props);
+  new CoreStack(app, "Core", { ...props, table: data.coreTable });
   new ApiStack(app, "Api", {
     ...props, table: data.coreTable, dataKey, simMediaBucket: data.simMediaBucket, inboundTopic,
   });
