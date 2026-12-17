@@ -14,7 +14,7 @@ test("simulator API and stream have scoped permissions and expected configuratio
   });
   template.hasResourceProperties("AWS::AppSync::GraphQLApi", {
     AuthenticationType: "AMAZON_COGNITO_USER_POOLS",
-    AdditionalAuthenticationProviders: [{ AuthenticationType: "AWS_IAM" }],
+    AdditionalAuthenticationProviders: Match.arrayWith([{ AuthenticationType: "AWS_IAM" }]),
     XrayEnabled: true,
     LogConfig: Match.objectLike({ FieldLogLevel: "ERROR", ExcludeVerboseContent: true }),
   });

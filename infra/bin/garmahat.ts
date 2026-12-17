@@ -25,6 +25,8 @@ export function createApp(region: string = process.env.CDK_DEFAULT_REGION || dev
   new CoreStack(app, "Core", { ...props, table: data.coreTable });
   new ApiStack(app, "Api", {
     ...props, table: data.coreTable, dataKey, simMediaBucket: data.simMediaBucket, inboundTopic,
+    // Dev has one city; coordinators have no custom:cities claim yet (see PR notes).
+    staffDefaultCities: "patna",
     dashboard: {
       timerScale: dev.timers.scale,
       testingMode: dev.testing.enabled,
