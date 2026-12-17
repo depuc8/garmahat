@@ -122,3 +122,24 @@ test("Location routing grants only the regional default provider", () => {
     Object.assign(dev.routing, { matrix });
   }
 }, 60000);
+
+test("ops-reset: no reserved concurrency, least-privilege IAM, name exported", () => {
+  const core = Template.fromJSON(createApp().synth().getStackByName("Core").template);
+  const [fn] = Object.values(core.findResources("AWS::Lambda::Function", {
+    Properties: { Handler: "garmahat.handlers.ops_reset.handler" },
+  }));
+  expect(fn.Properties).not.toHaveProperty("ReservedConcurrentExecutions");
+  expect(fn.Properties).not.toHaveProperty("VpcConfig");
+  const role = fn.Properties.Role["Fn::GetAtt"][0];
+  const grants = Object.values(core.findResources("AWS::IAM::Policy", { Properties: { Roles: [{ Ref: role }] } }))
+    .flatMap(policy => policy.Properties.PolicyDocument.Statement)
+    .flatMap(s => [s.Action].flat().map((action: string) => ({ action, resource: JSON.stringify(s.Resource) })));
+  for (const g of grants.filter(g => /^(dynamodb|kms|states):/.test(g.action))) {
+    expect(g.resource, g.action).not.toBe('"*"');
+    expect(g.resource, g.action).not.toContain('"*"');
+  }
+  expect(grants.filter(g => g.action.startsWith("states:")).map(g => g.action).sort())
+    .toEqual(["states:ListExecutions", "states:StopExecution"]);
+  expect(grants.some(g => g.action === "lambda:InvokeFunction")).toBe(false);
+  expect(Object.keys(core.toJSON().Outputs ?? {}).some(k => k.includes("OpsResetFunctionName"))).toBe(true);
+});

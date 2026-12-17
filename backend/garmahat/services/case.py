@@ -84,6 +84,7 @@ class CaseService:
         volunteer_id: str | None = None,
         location: dict | None = None,
         related: tuple[dict, ...] = (),
+        note: str | None = None,
     ) -> Case:
         """Omit target for a timeline-only event. Pass the snapshot used to decide."""
         if self.repo.read(case.case_id, f"EVENT_ID#{event.event_id}"):
@@ -177,5 +178,8 @@ class CaseService:
             rank = 0 if target == "ESCALATED" else case.queue_rank
             changes.update(GSI1SK=f"{rank}#{stamp(case.created_at)}")
         writes.append(self.repo.update(case, changes, guard, **params))
-        events = self._event(case, event, at, changes["state"], fromState=case.state, reason=reason)
+        extra = {"note": note} if note else {}
+        events = self._event(
+            case, event, at, changes["state"], fromState=case.state, reason=reason, **extra
+        )
         return self._apply(case.case_id, [*events, *writes, *related])
