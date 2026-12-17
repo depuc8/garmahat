@@ -35,6 +35,11 @@ export function App({ api, mocked, messageUsUrl = "", pollMs = 15_000 }: AppProp
   );
 }
 
+/** A wa.me link to the fake test range (+91 00000 0xxxx) leads nowhere, so it is not shown. */
+export function isRealWhatsAppLink(url: string): boolean {
+  return url.startsWith("https://wa.me/") && !url.startsWith("https://wa.me/9100000");
+}
+
 function MessageUs({ url }: { url: string }) {
   const [shown, setShown] = useState(false);
   if (url) return <a className="rep-btn rep-link" href={url} target="_blank" rel="noreferrer">{t("msg.instead")}</a>;
@@ -156,7 +161,7 @@ export function StatusPage({ api, token, receipt, pollMs, onBack }: {
       {receipt && (
         <div className="rep-receipt">
           <p><strong>{t("done.title")}</strong> · {t("done.ref", { ref: receipt.caseRef })}</p>
-          {receipt.whatsappLink.startsWith("https://wa.me/") && (
+          {isRealWhatsAppLink(receipt.whatsappLink) && (
             <a className="rep-btn rep-link" href={receipt.whatsappLink} target="_blank" rel="noreferrer">{t("done.wa")}</a>
           )}
         </div>

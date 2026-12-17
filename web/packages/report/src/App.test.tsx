@@ -5,7 +5,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setupServer } from "msw/node";
 import { ReportApi } from "./api";
-import { App } from "./App";
+import { App, isRealWhatsAppLink } from "./App";
 import { handlers } from "./mocks/handlers";
 import { resetMock } from "./mocks/store";
 
@@ -62,7 +62,8 @@ describe("report form", () => {
     await u.click(screen.getByRole("button", { name: "Drop pin" }));
     await u.click(screen.getByRole("button", { name: "Send report" }));
     expect(await screen.findByText(/Your reference: GM-/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Get updates on WhatsApp" })).toHaveAttribute("href", expect.stringContaining("https://wa.me/"));
+    // The mock receipt links to the fake test range, which leads nowhere: no WhatsApp link is shown.
+    expect(screen.queryByRole("link", { name: "Get updates on WhatsApp" })).toBeNull();
     expect(await screen.findByText("We need a little more information to help.")).toBeInTheDocument();
     await u.type(screen.getByLabelText("Your answer"), "yes");
     await u.click(screen.getByRole("button", { name: "Send answer" }));
@@ -82,5 +83,13 @@ describe("report form", () => {
     const u = mount();
     await u.click(screen.getByRole("button", { name: "Message us instead" }));
     expect(screen.getByText(/not connected in this demo/)).toBeInTheDocument();
+  });
+});
+
+describe("WhatsApp link on the receipt", () => {
+  it("shows real wa.me links and hides the fake test range", () => {
+    expect(isRealWhatsAppLink("https://wa.me/919876543210?text=GM-0001")).toBe(true);
+    expect(isRealWhatsAppLink("https://wa.me/910000000001?text=GM-0001")).toBe(false);
+    expect(isRealWhatsAppLink("")).toBe(false);
   });
 });
