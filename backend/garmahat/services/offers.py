@@ -21,6 +21,7 @@ from garmahat.adapters.dynamo import CaseRepository, encode
 from garmahat.contracts.claim import Actor
 from garmahat.domain.offer_transitions import can_transition
 from garmahat.services.case import stamp
+from garmahat.services.shelters import assignment_fields
 
 log = logging.getLogger("garmahat.offers")
 
@@ -389,6 +390,7 @@ class OfferService:
                         "offerId": offer_id,
                         "claimedAt": at,
                         "offerRank": offer.get("rank"),
+                        **assignment_fields(self.repo, case, datetime.fromisoformat(at)),
                         "etaS": _eta(offer),
                         "actor": actor.type,
                         "actorId": actor.id,

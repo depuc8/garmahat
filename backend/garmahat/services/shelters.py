@@ -1,11 +1,14 @@
 """Absolute bed reports and claim-time shelter selection."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
 
 from garmahat.adapters.dynamo import CaseRepository, ConditionFailed, encode
-from garmahat.contracts import BedUpdate, BedUpdateActor
+from garmahat.config import CityConfig
+from garmahat.contracts import BedUpdate, BedUpdateActor, Person
+from garmahat.domain.shelters import recommend
 from garmahat.services.case import stamp
 
 
@@ -72,3 +75,38 @@ class ShelterService:
                 return BedResult("stale", limit)
             raise
         return BedResult("recorded", capacity)
+
+
+def assignment_fields(repo: CaseRepository, case: dict, now: datetime) -> dict[str, str]:
+    point = (case.get("location") or {}).get("point")
+    city, version = case.get("cityId"), case.get("triageVersion")
+    if not point or not city or not version:
+        return {}
+    triage = repo.read(case["caseId"], f"TRIAGE#{version}")
+    output = triage.get("record", {}).get("output")
+    pk = f"CITY#{city}"
+    config_version = repo.read_item(pk).get("configVersion")
+    if not output or not config_version:
+        return {}
+    config = CityConfig.model_validate(repo.read_item(pk, f"CONFIG#{config_version}"))
+    people = [Person.model_validate(p) for p in output["people"]]
+
+    def sites() -> Iterable[dict]:
+        # Recheck the base items because GSI2 may lag a count or admission change.
+        for row in repo.query(f"SHELTER#{city}", "", index="GSI2"):
+            site = repo.read_item(row["PK"])
+            if site.get("cityId") == city:
+                yield site
+
+    selected = recommend(
+        sites(),
+        point,
+        people,
+        int(output["people_count"]),
+        config.shelter_rules,
+        now,
+        config.recommendation_radius_m,
+    )
+    if not selected:
+        return {}
+    return {"recommendedShelterId": selected, "recommendationReason": "NEAREST_COMPATIBLE_FRESH"}
