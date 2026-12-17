@@ -60,8 +60,9 @@ walkthrough-reset:
 		[ "$$answer" = RESET ] || { echo "Cancelled."; exit 1; }; fi; \
 		fn=$$(aws cloudformation describe-stacks --region ap-south-1 --stack-name Core \
 			--query "Stacks[0].Outputs[?contains(OutputKey,'OpsResetFunctionName')].OutputValue|[0]" --output text); \
+		tmp=$$(mktemp -d); echo '{}' > $$tmp/in.json; \
 		aws lambda invoke --region ap-south-1 --function-name "$$fn" --cli-read-timeout 90 \
-			--payload '{}' --cli-binary-format raw-in-base64-out /dev/fd/3 3>&1 >/dev/null; echo
+			--payload fileb://$$tmp/in.json $$tmp/out.json >/dev/null && cat $$tmp/out.json; echo; rm -rf $$tmp
 
 scenario:
 	@echo "$@ not implemented yet (Txx)"
