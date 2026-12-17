@@ -61,6 +61,8 @@ export class ApiStack extends Stack {
     tableRole.addToPolicy(new iam.PolicyStatement({
       actions: ["dynamodb:Query"], resources: [props.table.tableArn],
     }));
+    // The table uses the customer-managed data key, so resolver reads must decrypt.
+    props.dataKey.grant(tableRole, "kms:Decrypt");
     // Use the L1 source to avoid the DynamoDB L2's broader read/write grants.
     const tableSource = new appsync.CfnDataSource(this, "SimulatorTable", {
       apiId: api.apiId, name: "SimulatorTable", type: "AMAZON_DYNAMODB",
