@@ -2,6 +2,8 @@ import { http, HttpResponse } from "msw";
 import { graphql } from "msw/graphql";
 import { mediaInfo, type SimMessage, type SimSendInput } from "@garmahat/shared";
 import { SIM_PHONES } from "./data";
+import { SHELTERS, SYSTEM_STATUS, VOLUNTEERS, summarize } from "./dashData";
+import { allCases, findCase, isOpen } from "./dashStore";
 import { append, nextId, publish, thread } from "./store";
 
 export const REPLY_DELAY_MS = 800;
@@ -67,5 +69,24 @@ export const handlers = [
     const key = `sim/${phoneId}/${kind}-${nextId()}`;
     return HttpResponse.json({ data: { simUploadUrl: { url: `https://sim-media.invalid/${key}`, key } } });
   }),
+  gql.query("OpenCases", () => HttpResponse.json({ data: { openCases: allCases().filter(isOpen).map(summarize) } })),
+  gql.query("MapSnapshot", () => HttpResponse.json({
+    data: {
+      mapSnapshot: {
+        cases: allCases().filter(isOpen).map(summarize), volunteers: VOLUNTEERS, shelters: SHELTERS,
+        collectionPoints: [], hotspots: [], surge: { active: false, since: null, trigger: null, forecastMinC: null },
+      },
+    },
+  })),
+  gql.query("CaseDetail", ({ variables }) => {
+    const { id, shortRef } = variables as { id?: string; shortRef?: string };
+    return HttpResponse.json({ data: { case: findCase(id, shortRef) ?? null } });
+  }),
+  gql.query("Volunteers", ({ variables }) => {
+    const { onDutyOnly } = variables as { onDutyOnly?: boolean };
+    return HttpResponse.json({ data: { volunteers: VOLUNTEERS.filter((v) => !onDutyOnly || v.onDuty) } });
+  }),
+  gql.query("Shelters", () => HttpResponse.json({ data: { shelters: SHELTERS } })),
+  gql.query("SystemStatus", () => HttpResponse.json({ data: { systemStatus: SYSTEM_STATUS } })),
   http.put("https://sim-media.invalid/*", () => new HttpResponse(null, { status: 200 })),
 ];

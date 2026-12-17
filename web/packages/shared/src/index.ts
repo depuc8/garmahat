@@ -9,3 +9,4 @@ export * from "./components/MapView";
 export * from "./components/LocationPicker";
 export * from "./components/Composer";
 export * from "./components/PhoneSim";
+export * from "./dashboard";

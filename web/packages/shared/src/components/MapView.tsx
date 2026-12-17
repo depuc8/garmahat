@@ -5,7 +5,22 @@ import { PATNA_BOUNDS, PATNA_CENTER, clampToPatna } from "../patna";
 // Free demo style for now (no key).
 const DEMO_STYLE = "https://demotiles.maplibre.org/style.json";
 
+export interface MapPin {
+  id: string;
+  lat: number;
+  lng: number;
+  color: string;
+  /** "case" renders a teardrop-ish pin, "volunteer" a small dot, "shelter" a square. */
+  kind: "case" | "volunteer" | "shelter";
+  /** Accessible name, also shown as a tooltip. */
+  label: string;
+  selected?: boolean;
+  onSelect?: (id: string) => void;
+}
+
 export interface MapViewProps {
+  /** Many-pin mode used by the dashboard (cases, volunteers, shelters). */
+  pins?: MapPin[];
   marker?: { lat: number; lng: number };
   /** When set, the map is interactive: clicking picks a point (clamped to Patna). */
   onPick?: (p: { lat: number; lng: number }) => void;
@@ -13,13 +28,17 @@ export interface MapViewProps {
   label?: string;
 }
 
-export function MapView({ marker, onPick, height = 120, label = "Map" }: MapViewProps) {
+type MarkerLike = { remove: () => unknown };
+
+export function MapView({ marker, pins, onPick, height = 120, label = "Map" }: MapViewProps) {
   const el = useRef<HTMLDivElement>(null);
   const pickRef = useRef(onPick);
   useEffect(() => { pickRef.current = onPick; });
   const interactive = onPick !== undefined;
   const markerRef = useRef<{ setLngLat: (l: [number, number]) => unknown } | null>(null);
   const initial = useRef(marker);
+  const pinsRef = useRef(pins);
+  const syncRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     let cancelled = false;
@@ -41,6 +60,21 @@ export function MapView({ marker, onPick, height = 120, label = "Map" }: MapView
         const mk = new maplibregl.Marker({ color: "#8b9cff" });
         markerRef.current = mk;
         if (initial.current) mk.setLngLat([initial.current.lng, initial.current.lat]).addTo(map);
+        let drawn: MarkerLike[] = [];
+        syncRef.current = () => {
+          drawn.forEach((m) => m.remove());
+          drawn = (pinsRef.current ?? []).map((p) => {
+            const node = document.createElement("button");
+            node.type = "button";
+            node.className = `gm-pin gm-pin-${p.kind}${p.selected ? " gm-pin-selected" : ""}`;
+            node.style.background = p.color;
+            node.title = p.label;
+            node.setAttribute("aria-label", p.label);
+            node.addEventListener("click", (ev) => { ev.stopPropagation(); p.onSelect?.(p.id); });
+            return new maplibregl.Marker({ element: node }).setLngLat([p.lng, p.lat]).addTo(map);
+          });
+        };
+        syncRef.current();
         if (interactive) {
           map.on("click", (e) => {
             const p = clampToPatna({ lat: e.lngLat.lat, lng: e.lngLat.lng });
@@ -48,7 +82,7 @@ export function MapView({ marker, onPick, height = 120, label = "Map" }: MapView
             pickRef.current?.(p);
           });
         }
-        cleanup = () => map.remove();
+        cleanup = () => { syncRef.current = () => {}; map.remove(); };
       } catch {
         // WebGL or network unavailable: the static fallback text stays visible.
       }
@@ -59,6 +93,11 @@ export function MapView({ marker, onPick, height = 120, label = "Map" }: MapView
     };
   }, [interactive]);
 
+  useEffect(() => {
+    pinsRef.current = pins;
+    syncRef.current();
+  }, [pins]);
+
   return (
     <div
       ref={el}
@@ -67,6 +106,7 @@ export function MapView({ marker, onPick, height = 120, label = "Map" }: MapView
       role="img"
       aria-label={marker ? `${label}: ${marker.lat.toFixed(4)}, ${marker.lng.toFixed(4)}` : label}
     >
+      {pins && <span className="gm-map-fallback">{pins.length} pins</span>}
       {marker && <span className="gm-map-fallback">{marker.lat.toFixed(4)}, {marker.lng.toFixed(4)}</span>}
     </div>
   );
