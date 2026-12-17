@@ -49,7 +49,10 @@ seed-sim:
 smoke:
 	@$(UV) python ../tools/smoke/smoke.py
 
-eval walkthrough-reset scenario:
+eval:
+	@$(UV) python -m evals.runner "$${MODEL:-stub}"
+
+walkthrough-reset scenario:
 	@echo "$@ not implemented yet (Txx)"
 
 deploy-web:

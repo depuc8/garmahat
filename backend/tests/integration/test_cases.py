@@ -140,3 +140,26 @@ def test_queue_rank(service: CaseService, target: str) -> None:
     related = (repo.put("companion", target),) if target == "ASSIGNED" else ()
     service.transition(case, event(4, "coordinator"), target, volunteer_id="v1", related=related)
     assert repo.read("q")["GSI1SK"] == f"3#{created}"
+
+
+def test_versioned_triage(service: CaseService) -> None:
+    from garmahat.contracts import InputRefs, Inputs
+    from garmahat.services.triage import TriageRequest, TriageService
+
+    repo = service.repo
+    service.create("cold", event(1), night=NIGHT)
+    inputs = Inputs(apparent_temperature_c=6, weather_observed_at=repo.clock.now())
+    refs = InputRefs(report_ids=["r1"])
+    triage = TriageService({})
+    request = TriageRequest("cold", 1, "एक आदमी बेहोश है", "hi", "devanagari", inputs, refs)
+    with ThreadPoolExecutor(2) as pool:
+        results = [pool.submit(triage.run, repo, request) for _ in range(2)]
+    first = results[0].result()
+    assert first == results[1].result() == triage.run(repo, request)
+    assert first.engine == "stub" and "चिकित्सा" in first.output.summary_local
+    row = repo.read("cold")
+    assert row["summaryEn"] == first.output.summary_en and row["urgencyLevel"] == "CRITICAL"
+    assert row["triageVersion"] == 1 and row["eventSeq"] == row["version"] == 2
+    triage.run(repo, TriageRequest("cold", 2, "one man", "en", "latin", inputs, refs, "new_report"))
+    assert repo.read("cold")["eventSeq"] == 3
+    assert triage.run(repo, request) == first
