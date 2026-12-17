@@ -116,7 +116,8 @@ try {
   ok = ok && rMap > 0 && !rMock;
 } catch (e) {
   await page.screenshot({ path: `${shots}/ui-smoke.png`, fullPage: true });
-  console.log(`FAIL: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+  console.log(`FAIL: ${e instanceof Error ? e.message.split("\n").slice(0, process.env.SMOKE_DEBUG ? 14 : 1).join("\n") : e}`);
+  ok = false; // an exception in any step is a failure, whatever passed before it
 } finally {
   if (consoleErrors.length) console.log(`console errors: ${consoleErrors.slice(0, 5).join(" | ")}`);
   await browser.close();
