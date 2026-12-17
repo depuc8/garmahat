@@ -1,0 +1,4 @@
+{
+  "messageId": "sqs-status",
+  "body": "{\"Type\": \"Notification\", \"Message\": \"{\\\"message_timestamp\\\": \\\"2026-12-17T06:15:00Z\\\", \\\"messageId\\\": \\\"eum-status\\\", \\\"whatsAppWebhookEntry\\\": \\\"{\\\\\\\"id\\\\\\\": \\\\\\\"1234\\\\\\\", \\\\\\\"changes\\\\\\\": [{\\\\\\\"field\\\\\\\": \\\\\\\"messages\\\\\\\", \\\\\\\"value\\\\\\\": {\\\\\\\"messaging_product\\\\\\\": \\\\\\\"whatsapp\\\\\\\", \\\\\\\"metadata\\\\\\\": {\\\\\\\"phone_number_id\\\\\\\": \\\\\\\"12345\\\\\\\"}, \\\\\\\"statuses\\\\\\\": [{\\\\\\\"id\\\\\\\": \\\\\\\"wamid.out\\\\\\\", \\\\\\\"status\\\\\\\": \\\\\\\"delivered\\\\\\\", \\\\\\\"timestamp\\\\\\\": \\\\\\\"1797488000\\\\\\\", \\\\\\\"recipient_id\\\\\\\": \\\\\\\"910000000001\\\\\\\"}]}}]}\\\"}\"}"
+}

@@ -49,6 +49,7 @@ in the same pull request that adds it.
 | datamodel-code-generator | MIT | Generate Pydantic v2 models from JSON Schema |
 | Ruff | MIT | Python linting and formatting |
 | pytest | MIT | Python test runner and fixtures |
+| python-ulid | MIT | Sortable simulator message and channel event identifiers |
 | boto3 | Apache-2.0 | DynamoDB Local test client |
 | botocore | Apache-2.0 | Local client configuration and endpoint errors |
 | jsonschema | MIT | Draft 2020-12 schema and example validation |

@@ -1,0 +1,73 @@
+import json
+from collections.abc import Mapping
+from datetime import UTC, datetime, timedelta
+from importlib.resources import files
+from typing import Any
+
+from garmahat.adapters.channel import ChannelAdapter, OutboundMessage, Rendered
+from garmahat.adapters.delivery import deliver_once
+from garmahat.adapters.eum_social import whatsapp_number
+from garmahat.adapters.fake import FakeAdapter
+
+CATALOGUE = json.loads(files("garmahat.i18n").joinpath("catalogue.json").read_text())
+
+
+def render(msg: OutboundMessage) -> Rendered:
+    entry = CATALOGUE[msg.key]
+    lang = "hi-Deva" if msg.to.language == "hi" else msg.to.language
+    params = dict(msg.params, mode="R" if msg.mode == "real" else f"D.{msg.drill_id}")
+    body = entry[lang].format_map(params)
+    if msg.interaction == "location_request":
+        return Rendered("location_request", {"body": body})
+    if entry["kind"] == "text":
+        return Rendered("text", {"text": body})
+    menu = entry["kind"] == "list"
+    key = "rows" if menu else "buttons"
+    payload = {
+        "body": body,
+        key: [
+            {"id": item["id"].format_map(params), "title": item["title"][lang]}
+            for item in entry[key]
+        ],
+    }
+    if menu:
+        payload["button"] = {"en": "Choose", "hi-Deva": "चुनें", "hi-Latn": "Chunein"}[lang]
+    return Rendered("interactive_list" if menu else "interactive_buttons", payload)
+
+
+def window_open(last: datetime | None, now: datetime) -> bool:
+    return last is not None and timedelta(0) <= now - last < timedelta(hours=24)
+
+
+def send(
+    msg: OutboundMessage,
+    table: Any,
+    adapters: Mapping[str, ChannelAdapter],
+    *,
+    number: str | None = None,
+    now: datetime | None = None,
+) -> str | None:
+    party = msg.to
+    channel, to = party.channel, party.id
+    if (
+        not msg.dedup_key
+        or msg.mode not in ("drill", "real")
+        or bool(msg.drill_id) != (msg.mode == "drill")
+    ):
+        raise ValueError("Invalid delivery identity")
+    if msg.mode == "drill":
+        if party.role == "reporter":
+            channel = "fake"
+            if not isinstance(adapters[channel], FakeAdapter):
+                raise PermissionError("Drill reporter requires fake adapter")
+        elif party.role != "volunteer" or party.drill_opt_in is not True:
+            raise PermissionError("Drill delivery forbidden")
+    if channel == "whatsapp":
+        to = whatsapp_number(number or "")
+        if not window_open(party.last_message_at, now or datetime.now(UTC)):
+            raise PermissionError("WhatsApp service window closed")
+    adapter = adapters[channel]
+    rendered = render(msg)
+    return deliver_once(
+        table, f"OUTMSG#{msg.dedup_key}", lambda: adapter.send(to, rendered, msg.case_ref)
+    )
