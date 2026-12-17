@@ -53,8 +53,9 @@ try {
   const sample = (body.match(/Sample data/gi) ?? []).length;
   const shortRefs = (body.match(/GM-\d{4}/g) ?? []).length;
   await page.screenshot({ path: `${shots}/ui-dashboard.png`, fullPage: true });
-  console.log(`dashboard: case refs ${shortRefs} · "Not Authorized" ${notAuth} · "Sample data" ${sample}`);
-  ok = unsupported === 0 && notAuth === 0 && sample === 0 && shortRefs > 0;
+  const errAlerts = await page.locator(".gm-error[role=alert]").count();
+  console.log(`dashboard: case refs ${shortRefs} · "Not Authorized" ${notAuth} · "Sample data" ${sample} · error alerts ${errAlerts}`);
+  ok = unsupported === 0 && notAuth === 0 && errAlerts === 0 && sample === 0 && shortRefs > 0;
   // Volunteer link: issue one for Priya through the dashboard UI, open it in a fresh context (never printed).
   await page.getByRole("button", { name: "Issue link for Priya" }).click();
   const dialog = page.getByRole("dialog", { name: /Sign-in link for Priya/ });
