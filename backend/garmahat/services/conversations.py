@@ -8,10 +8,10 @@ from ulid import ULID
 
 from garmahat.adapters.delivery import deliver_once
 from garmahat.adapters.dynamo import CaseRepository, ConditionFailed, encode
-from garmahat.contracts import EventEnvelope
+from garmahat.contracts import EventEnvelope, ItemsGivenItem, Outcome
 from garmahat.contracts.claim import Actor
 from garmahat.domain.entities import Case
-from garmahat.services import intake, messenger, workflow
+from garmahat.services import intake, messenger, outcomes, workflow
 from garmahat.services.case import CaseService, stamp
 from garmahat.services.offers import ClaimOutcome, OfferService, offer_key, parse_offer_id
 
@@ -65,13 +65,10 @@ class Conversations:
         return messenger.contact(self.table, party, "volunteer", "volunteer." + key, oid, params)
 
     def _report(self, meta: dict, assignment: dict, key: str) -> None:
-        vol = self.repo.read_item("VOL#" + assignment["volunteerId"])
-        params = {
-            "name": vol["name"].split()[0],
-            "minutes": minutes(assignment["etaS"]),
-            "case_id": meta["caseId"],
-            "case_ref": meta["shortRef"],
-        }
+        params = {"case_id": meta["caseId"], "case_ref": meta["shortRef"]}
+        if key != "closed":
+            vol = self.repo.read_item("VOL#" + assignment["volunteerId"])
+            params.update(name=vol["name"].split()[0], minutes=minutes(assignment["etaS"]))
         for link in self.repo.query(meta["PK"], "REPORTER#"):
             party = {"channel": link["channel"], "id": link["SK"].removeprefix("REPORTER#")}
             if party["channel"] != "web":
@@ -260,8 +257,81 @@ class Conversations:
         if row.get("arrivalAction") == "REACHED":
             self._report(meta, row, "reached")
             self._tell(vid, oid, "arrived")
+            self._tell(vid, oid, "outcome")
         else:
             self._tell(vid, oid, "cant_find")
+        return case_view(meta)
+
+    def record_outcome(
+        self,
+        vid: str,
+        cid: str,
+        codes: list[str],
+        *,
+        epoch: int | None = None,
+        items: list[dict] | None = None,
+        shelter_id: str | None = None,
+        note: str | None = None,
+    ) -> dict:
+        chat = epoch is not None
+        for attempt in range(3):
+            meta = self.repo.read(cid)
+            if meta.get("mode") != "real":
+                raise PermissionError
+            case = Case.model_validate(meta)
+            if epoch is None:
+                epoch = case.dispatch_epoch
+            if epoch != case.dispatch_epoch:
+                raise PermissionError
+            row = self.repo.read(cid, f"ASSIGN#{epoch}")
+            if row.get("volunteerId") != vid:
+                raise PermissionError
+            # Retries after a committed transaction can finish either delivery.
+            if case.state == "RESOLVED" and row.get("completedAt"):
+                break
+            if (
+                case.state != "ON_SITE"
+                or case.active_assignment != epoch
+                or case.assigned_volunteer_id != vid
+                or row.get("completedAt")
+                or row.get("releasedAt")
+            ):
+                raise PermissionError
+            try:
+                quantities = outcomes.reported_items(case, codes, items)
+                shelter = (
+                    outcomes.shelter_details(self.repo, meta, shelter_id)
+                    if "TAKEN_TO_SHELTER" in codes
+                    else None
+                )
+            except outcomes.MissingDetails:
+                if not chat:
+                    raise
+                self._tell(vid, row["offerId"], "outcome_details")
+                return case_view(meta)
+            outcome = Outcome(
+                case_id=cid,
+                dispatch_epoch=epoch,
+                volunteer_id=vid,
+                codes=codes,
+                items_given=[ItemsGivenItem(item=k, quantity=q) for k, q in quantities.items()]
+                or None,
+                shelter=shelter,
+                note=note,
+                recorded_at=self.repo.clock.now(),
+                source="whatsapp" if chat else "web",
+            )
+            try:
+                outcomes.complete(self.repo, case, row, outcome, fallback=attempt > 0)
+            except ConditionFailed:
+                # Recheck ownership and stock before retrying a cancelled transaction.
+                if attempt == 2:
+                    raise
+                continue
+            meta = self.repo.read(cid)
+            break
+        self._signal(cid, row["offerId"] + ":resolved")
+        self._report(meta, row, "closed")
         return case_view(meta)
 
     def _transition(self, case: Case, row: dict, action: str) -> None:

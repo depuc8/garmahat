@@ -322,6 +322,12 @@
     "buttons": [],
     "vars": ["case_id"]
   },
+  "volunteer.outcome_details": {
+    "kind": "text", "buttons": [], "vars": [],
+    "en": "The case is still open. Please enter the shelter or item details in the web view, or contact the coordinator.",
+    "hi-Latn": "Case abhi khula hai. Web par rain basere ya samaan ki jaankari bharein, ya coordinator se baat karein.",
+    "hi-Deva": "मामला अभी खुला है। वेब पर रैन बसेरे या सामान की जानकारी भरें या समन्वयक से बात करें।"
+  },
   "volunteer.outcome": {
     "en": "What happened on case {case_id}?",
     "hi-Latn": "Case {case_id} mein kya hua?",
