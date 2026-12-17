@@ -32,6 +32,16 @@ test("systemStatus reads its values from config and the table role only reads", 
   t.hasResourceProperties("AWS::AppSync::GraphQLApi", {
     EnvironmentVariables: { TIMER_SCALE: "1", TESTING_MODE: "false", WHATSAPP_CHANNEL: "sim", MODEL_ID: "stub-llm/1.0" },
   });
+  const configRead = t.findResources("AWS::AppSync::FunctionConfiguration", {
+    Properties: { Name: "DashCityConfig", DataSourceName: { "Fn::GetAtt": ["SimulatorTable", "Name"] } },
+  });
+  const configReader = Object.keys(configRead)[0];
+  expect(configReader).toBeDefined();
+  expect(Object.values(configRead)[0].Properties.Code).toContain("'CONFIG#' + ctx.stash.meta.configVersion");
+  const status = Object.values(t.findResources("AWS::AppSync::Resolver", {
+    Properties: { TypeName: "Query", FieldName: "systemStatus" },
+  }))[0].Properties;
+  expect(status.PipelineConfig.Functions).toContainEqual({ "Fn::GetAtt": [configReader, "FunctionId"] });
   for (const policy of Object.values(t.findResources("AWS::IAM::Policy"))) {
     for (const statement of policy.Properties.PolicyDocument.Statement) {
       const actions = [statement.Action].flat() as string[];
@@ -124,10 +134,11 @@ test("shelter freshness and systemStatus weather age", () => {
   expect(map.shelterOf(shelter, env).fresh).toBe(false);
   expect(map.shelterOf({ ...shelter, bedsUpdatedAt: "2026-12-17T18:00:00Z" }, env).fresh).toBe(true);
   const vars = { TIMER_SCALE: "1", TESTING_MODE: "false", WHATSAPP_CHANNEL: "sim", MODEL_ID: "stub-llm/1.0" };
-  expect(map.systemStatus([{ fetchedAt: "2026-12-17T19:30:00Z" }, { fetchedAt: "2026-12-17T19:15:00Z" }], vars, env)).toEqual({
-    timerScale: 1, testingMode: false, whatsappChannel: "sim", modelId: "stub-llm/1.0", weatherAgeMinutes: 30,
+  expect(map.systemStatus([{ fetchedAt: "2026-12-17T19:30:00Z" }, { fetchedAt: "2026-12-17T19:15:00Z" }], { timerScale: 0.1 }, vars, env)).toEqual({
+    timerScale: 0.1, testingMode: false, whatsappChannel: "sim", modelId: "stub-llm/1.0", weatherAgeMinutes: 30,
   });
-  expect(map.systemStatus([], vars, env).weatherAgeMinutes).toBeNull();
+  expect(map.systemStatus([], {}, vars, env)).toMatchObject({ timerScale: 1, weatherAgeMinutes: null });
+  expect(map.systemStatus([], null, vars, env).timerScale).toBe(1);
 });
 
 test("city config drops table keys and keeps the version", () => {
