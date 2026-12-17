@@ -4,6 +4,7 @@ import { gmFunction } from "../constructs/core-function";
 import { CoreWorkflow, VoiceResources } from "../constructs/core-workflow";
 import { CoreOps } from "../constructs/core-ops";
 import { CoreWeather } from "../constructs/core-weather";
+import { CoreRescore } from "../constructs/core-rescore";
 
 interface CoreStackProps extends StackProps {
   readonly alarmTopic: sns.ITopic;
@@ -21,5 +22,6 @@ export class CoreStack extends Stack {
     this.workflow = new CoreWorkflow(this, "Workflow", props.table, props.alarmTopic, props.voice);
     new CoreOps(this, "Ops", props.table, this.workflow.machine);
     new CoreWeather(this, "Weather", props.table);
+    new CoreRescore(this, "Rescore", props.table);
   }
 }
