@@ -3,6 +3,7 @@ import { Link, useOutletContext } from "react-router-dom";
 import type { LayoutContext } from "../components/Layout";
 import { CaseBody, useCase } from "./CaseDetail";
 import { MapView, URGENCY_COLOR, isEscalated, sortQueue, type CaseSummary, type MapPin, type Shelter, type Volunteer } from "@garmahat/shared";
+import { dashClient } from "../client";
 import { playEscalationSound, useSnapshot } from "../hooks";
 import { IssueLinkButton } from "../components/IssueLink";
 import { StateBadge, UrgencyBadge, ageMin } from "../components/Badges";
@@ -35,19 +36,45 @@ function DetailPanel({ id, modelId }: { id: string | null; modelId: string | und
   );
 }
 
-function SheltersPanel({ shelters }: { shelters: Shelter[] }) {
+const hm = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true });
+
+function ShelterRow({ s }: { s: Shelter }) {
+  const [busy, setBusy] = useState(false);
+  const [askedAt, setAskedAt] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const ask = async () => {
+    setBusy(true); setErr(null);
+    try {
+      if (await dashClient.promptBeds(s.id)) setAskedAt(hm(new Date().toISOString()));
+      else setErr("The request was not sent.");
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally { setBusy(false); }
+  };
+  const fresh = s.fresh && s.bedsUpdatedAt !== null;
+  return (
+    <li className="gm-shelter">
+      <strong>{s.name}</strong>
+      <span>{s.freeBeds === null ? "beds unknown" : `${s.freeBeds} beds free`}</span>
+      <span className="gm-meta">
+        {s.type.toLowerCase()} · {fresh
+          ? <span className="gm-chip gm-chip-fresh">updated {hm(s.bedsUpdatedAt as string)}</span>
+          : <span className="gm-chip gm-chip-stale">unconfirmed</span>}
+      </span>
+      {s.hasCaretaker && (
+        <button type="button" className="gm-btn" disabled={busy} onClick={ask}>Ask for beds</button>
+      )}
+      {askedAt && <p className="gm-meta" role="status">Asked the caretaker at {askedAt}</p>}
+      {err && <p className="gm-error" role="alert">{err}</p>}
+    </li>
+  );
+}
+
+export function SheltersPanel({ shelters }: { shelters: Shelter[] }) {
   return (
     <section className="gm-panel gm-shelters" aria-labelledby="shelters-h">
       <h2 id="shelters-h">Shelters</h2>
-      <ul className="gm-list">
-        {shelters.map((s) => (
-          <li key={s.id} className="gm-shelter">
-            <strong>{s.name}</strong>
-            <span>{s.freeBeds === null ? "Beds unknown" : `${s.freeBeds} / ${s.capacity} beds free`}</span>
-            <span className="gm-meta">{s.type.toLowerCase()}{s.fresh ? "" : " · count may be stale"}</span>
-          </li>
-        ))}
-      </ul>
+      <ul className="gm-list">{shelters.map((s) => <ShelterRow key={s.id} s={s} />)}</ul>
     </section>
   );
 }

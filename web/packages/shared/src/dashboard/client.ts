@@ -1,5 +1,5 @@
 import {
-  ADD_CASE_NOTE_MUTATION, ASSIGN_CASE_MUTATION, ISSUE_VOLUNTEER_LINK_MUTATION, SET_URGENCY_MUTATION,
+  ADD_CASE_NOTE_MUTATION, ASSIGN_CASE_MUTATION, ISSUE_VOLUNTEER_LINK_MUTATION, PROMPT_BEDS_MUTATION, SET_URGENCY_MUTATION,
   CASE_QUERY, MAP_SNAPSHOT_QUERY, OPEN_CASES_QUERY, SHELTERS_QUERY, SYSTEM_STATUS_QUERY, VOLUNTEERS_QUERY,
 } from "./operations";
 import type {
@@ -83,6 +83,10 @@ export class DashboardClient {
   }
   async addCaseNote(caseId: string, note: string): Promise<TimelineEvent | null> {
     return (await this.request<{ addCaseNote: TimelineEvent | null }>(ADD_CASE_NOTE_MUTATION, { caseId, note })).addCaseNote;
+  }
+  /** Texts the shelter caretaker's (simulated) phone asking for the free-bed count. */
+  async promptBeds(shelterId: string): Promise<boolean> {
+    return (await this.request<{ promptBeds: boolean | null }>(PROMPT_BEDS_MUTATION, { shelterId })).promptBeds === true;
   }
   /** Subscribe to push-channel health. No-op when the transport does not report it. */
   onConnection(cb: (connected: boolean) => void): () => void {
