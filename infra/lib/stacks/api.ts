@@ -6,6 +6,7 @@ import {
 } from "aws-cdk-lib";
 import { Construct } from "constructs";
 import { createStaffPool } from "../constructs/api-auth";
+import { ReportApi, ReportApiProps } from "../constructs/api-report";
 import { attachSimulatorResolvers } from "../constructs/api-resolvers";
 import { DashboardStatus, attachDashboardResolvers, statusEnvironment } from "../constructs/dash-resolvers";
 import { gmFunction } from "../constructs/core-function";
@@ -17,6 +18,7 @@ export interface ApiStackProps extends StackProps {
   readonly dataKey: kms.IKey;
   readonly simMediaBucket: s3.IBucket;
   readonly inboundTopic: sns.ITopic;
+  readonly report: Omit<ReportApiProps, "table" | "dataKey">;
   readonly dashboard: DashboardStatus;
   /** Volunteer web app URL that one-time links point to; the default is the Amplify main branch. */
   readonly volunteerBaseUrl?: string;
@@ -28,6 +30,7 @@ export class ApiStack extends Stack {
   constructor(scope: Construct, id: string, props: ApiStackProps) {
     super(scope, id, props);
     CrossStackReferences.of(this).consume(ReferenceStrength.STRONG);
+    new ReportApi(this, "Report", { ...props.report, table: props.table, dataKey: props.dataKey });
     const userPool = createStaffPool(this);
     const volunteers = createVolunteerAuth(this, {
       table: props.table, dataKey: props.dataKey, baseUrl: props.volunteerBaseUrl,

@@ -5,6 +5,7 @@ import { CoreData, CoreDataProps } from "../constructs/core-data";
 import { FoundationStack } from "./foundation";
 
 export interface DataStackProps extends StackProps {
+  readonly reportOrigins?: readonly string[];
   readonly dataKey?: CoreDataProps["dataKey"];
 }
 
@@ -17,6 +18,7 @@ export class DataStack extends Stack {
     this.resources = new CoreData(this, "Resources", {
       stage: dev.stage,
       dataKey: props.dataKey ?? foundationDataKey(scope),
+      reportOrigins: props.reportOrigins,
       simMediaOrigins: dev.simMediaOrigins,
     });
   }
