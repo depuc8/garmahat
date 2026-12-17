@@ -63,20 +63,20 @@
     "vars": []
   },
   "volunteer.lost_race": {
-    "en": "Thanks, {name} already took this one.",
-    "hi-Latn": "Shukriya, {name} ne yeh case le liya hai.",
-    "hi-Deva": "धन्यवाद, {name} ने यह मामला ले लिया है।",
+    "en": "Someone closer took this one. Thank you!",
+    "hi-Latn": "Paas ke ek volunteer ne yeh case le liya hai. Shukriya!",
+    "hi-Deva": "पास के एक स्वयंसेवक ने यह मामला ले लिया है। धन्यवाद!",
     "kind": "text",
     "buttons": [],
-    "vars": ["name"]
+    "vars": []
   },
   "volunteer.busy": {
-    "en": "You already have {case_id}.",
-    "hi-Latn": "Aapke paas pehle se {case_id} hai.",
-    "hi-Deva": "आपके पास पहले से {case_id} है।",
+    "en": "You already have an assignment.",
+    "hi-Latn": "Aapke paas pehle se ek case hai.",
+    "hi-Deva": "आपके पास पहले से एक मामला है।",
     "kind": "text",
     "buttons": [],
-    "vars": ["case_id"]
+    "vars": []
   },
   "volunteer.off_duty": {
     "en": "You are off duty; send start to go on duty.",
@@ -95,9 +95,9 @@
     "vars": ["url"]
   },
   "volunteer.offer": {
-    "en": "Garmahat request {case_id}: {need} near {place}, about {minutes} min away. Can you go now?",
-    "hi-Latn": "Garmahat request {case_id}: {place} ke paas {need}, lagbhag {minutes} minute door. Kya abhi ja sakte hain?",
-    "hi-Deva": "Garmahat अनुरोध {case_id}: {place} के पास {need}, लगभग {minutes} मिनट दूर। क्या अभी जा सकते हैं?",
+    "en": "Garmahat request {case_id}: {need}, {place} away, about {minutes} min. Can you go now?",
+    "hi-Latn": "Garmahat request {case_id}: {need}, {place} door, lagbhag {minutes} minute. Kya abhi ja sakte hain?",
+    "hi-Deva": "Garmahat अनुरोध {case_id}: {need}, {place} दूर, लगभग {minutes} मिनट। क्या अभी जा सकते हैं?",
     "kind": "buttons",
     "buttons": [
       {"id": "O|{mode}|{case_id}|{epoch}|{round}|{volunteer_id}|A", "title": {"en": "Accept", "hi-Latn": "Lein", "hi-Deva": "स्वीकार करें"}},
@@ -360,13 +360,25 @@
     ],
     "vars": ["item", "place", "qty"]
   },
+  "reporter.reached": {
+    "kind": "text", "vars": ["name"],
+    "en": "{name} has reached the location.",
+    "hi-Latn": "{name} pahunch gaye hain.",
+    "hi-Deva": "{name} पहुँच गए हैं।"
+  },
+  "volunteer.passed": {
+    "kind": "text", "vars": [],
+    "en": "Passed. Thank you.",
+    "hi-Latn": "Request chhod di hai. Shukriya.",
+    "hi-Deva": "अनुरोध छोड़ दिया है। धन्यवाद।"
+  },
   "reporter.claim_eta": {
-    "en": "A volunteer is on the way and expects to arrive in about {minutes} minutes.",
-    "hi-Latn": "Ek volunteer aa rahe hain; lagbhag {minutes} minute lagenge.",
-    "hi-Deva": "एक स्वयंसेवक आ रहे हैं; लगभग {minutes} मिनट लगेंगे।",
+    "en": "A volunteer, {name}, is on the way and should arrive in about {minutes} min.",
+    "hi-Latn": "Volunteer {name} raaste mein hain. Lagbhag {minutes} minute lagenge.",
+    "hi-Deva": "स्वयंसेवक {name} रास्ते में हैं। लगभग {minutes} मिनट लगेंगे।",
     "kind": "text",
     "buttons": [],
-    "vars": ["minutes"]
+    "vars": ["name", "minutes"]
   },
   "volunteer.claim_late": {
     "en": "This request is no longer open. Thank you!",

@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { aws_appsync as appsync, aws_dynamodb as ddb, aws_iam as iam, aws_kms as kms } from "aws-cdk-lib";
 import { Construct } from "constructs";
+import { gmFunction } from "./core-function";
+import { CoreWorkflow } from "./core-workflow";
 import { ENV, HEAD, MAP } from "./dash-resolvers";
 
 // Pure helpers shared with the unit tests; AppSync accepts no imports, so they are inlined.
@@ -93,6 +95,7 @@ export function response(ctx) {
 export interface VolunteerResolverProps {
   readonly table: ddb.ITable;
   readonly dataKey: kms.IKey;
+  readonly workflow: CoreWorkflow;
   readonly issueLink: appsync.LambdaDataSource;
 }
 
@@ -130,4 +133,27 @@ export function attachVolunteerResolvers(scope: Construct, api: appsync.GraphqlA
 
   // The AppSync direct Lambda resolver passes the resolver context, including identity and arguments.
   props.issueLink.createResolver("issueVolunteerLink", { typeName: "Mutation", fieldName: "issueVolunteerLink" });
+
+  const fnOffers = gmFunction(scope, "VolunteerOffers", {
+    handler: "garmahat.handlers.volunteer.handler",
+    environment: { TABLE_NAME: props.table.tableName },
+  });
+  props.workflow.bindMessenger(fnOffers);
+  props.dataKey.grant(fnOffers, "kms:Decrypt", "kms:GenerateDataKey");
+  props.workflow.bindSignal(fnOffers);
+  fnOffers.addToRolePolicy(new iam.PolicyStatement({
+    actions: ["dynamodb:GetItem", "dynamodb:UpdateItem", "dynamodb:PutItem", "dynamodb:Query"],
+    resources: [props.table.tableArn],
+    conditions: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["VOL#*", "CASE#*", "SIMPHONE#*", "OUTMSG#*"] } },
+  }));
+  fnOffers.addToRolePolicy(new iam.PolicyStatement({
+    actions: ["dynamodb:Query"], resources: [props.table.tableArn + "/index/GSI4"],
+  }));
+  const offers = api.addLambdaDataSource("VolunteerOffersSource", fnOffers);
+  for (const fieldName of ["respondToOffer", "markReached"]) {
+    offers.createResolver(fieldName, { typeName: "Mutation", fieldName });
+  }
+  for (const fieldName of ["pendingOffers", "activeCase"]) {
+    offers.createResolver(fieldName, { typeName: "VolunteerSelf", fieldName });
+  }
 }

@@ -54,6 +54,7 @@ export class ChannelsInbound extends Construct {
       maxConcurrency: 2, batchSize: 5, reportBatchItemFailures: true,
     }));
     props.workflow.bindIntake(fn);
+    props.workflow.bindMessenger(fn);
     props.phoneHashPepper.grantRead(fn);
     props.piiKey.grant(fn, "kms:Encrypt");
     fn.addToRolePolicy(new iam.PolicyStatement({
