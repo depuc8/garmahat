@@ -22,9 +22,19 @@ test("simulator API and stream have scoped permissions and expected configuratio
     ParallelizationFactor: 1,
     BatchSize: 10,
     FunctionResponseTypes: ["ReportBatchItemFailures"],
-    FilterCriteria: { Filters: [{ Pattern: Match.serializedJson({
-      eventName: ["INSERT"], dynamodb: { Keys: { SK: { S: [{ prefix: "MSG#" }] } } },
-    }) }] },
+    FilterCriteria: { Filters: [
+      { Pattern: Match.serializedJson({
+        eventName: ["INSERT"], dynamodb: { Keys: { SK: { S: [{ prefix: "MSG#" }] } } },
+      }) },
+      { Pattern: Match.serializedJson({
+        eventName: ["INSERT", "MODIFY", "REMOVE"],
+        dynamodb: { Keys: { PK: { S: [{ prefix: "CASE#" }] }, SK: { S: ["META"] } } },
+      }) },
+      { Pattern: Match.serializedJson({
+        eventName: ["INSERT", "MODIFY"],
+        dynamodb: { Keys: { PK: { S: [{ prefix: "VOL#" }, { prefix: "SHELTER#" }] }, SK: { S: ["META"] } } },
+      }) },
+    ] },
   });
   const inject = template.getResourceId("AWS::Lambda::Function", {
     Properties: { Handler: "garmahat.handlers.sim_inject.handler" },
@@ -61,8 +71,11 @@ test("simulator API and stream have scoped permissions and expected configuratio
   for (const policy of Object.values(template.findResources("AWS::IAM::Policy"))) {
     for (const statement of policy.Properties.PolicyDocument.Statement) {
       if ([statement.Action].flat().some((action: string) => action.startsWith("dynamodb:"))) {
-        expect(JSON.stringify(statement.Resource)).not.toContain("*");
-        expect(statement.Resource).toHaveProperty("Fn::ImportValue");
+        // Every resource is the table or one named index of it.
+        for (const resource of [statement.Resource].flat()) {
+          expect(JSON.stringify(resource)).not.toContain("*");
+          expect(JSON.stringify(resource)).toContain("Fn::ImportValue");
+        }
       }
     }
   }

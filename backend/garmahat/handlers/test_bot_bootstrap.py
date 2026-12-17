@@ -28,7 +28,8 @@ def handler(event: dict[str, Any], _context: object) -> None:
                 if error.response["Error"]["Code"] != "UsernameExistsException":
                     raise
             cognito.admin_set_user_password(**user, Password=password, Permanent=True)
-            cognito.admin_add_user_to_group(**user, GroupName="test-bot")
+            for group in properties.get("Groups", ["test-bot"]):
+                cognito.admin_add_user_to_group(**user, GroupName=group)
     except Exception:  # noqa: BLE001
         status = "FAILED"
 

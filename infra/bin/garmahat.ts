@@ -25,6 +25,12 @@ export function createApp(region: string = process.env.CDK_DEFAULT_REGION || dev
   new CoreStack(app, "Core", { ...props, table: data.coreTable });
   new ApiStack(app, "Api", {
     ...props, table: data.coreTable, dataKey, simMediaBucket: data.simMediaBucket, inboundTopic,
+    dashboard: {
+      timerScale: dev.timers.scale,
+      testingMode: dev.testing.enabled,
+      whatsappChannel: dev.channel.primary,
+      modelId: dev.llm.client === "stub" ? "stub-llm/1.0" : Object.values<string>(dev.llm.models)[0] ?? "unknown",
+    },
   });
   new WebStack(app, "Web", props);
   new ObservabilityStack(app, "Observability", props);
