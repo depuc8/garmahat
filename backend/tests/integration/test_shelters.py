@@ -1,5 +1,6 @@
 from datetime import timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from botocore.client import BaseClient
@@ -39,6 +40,20 @@ def test_absolute_beds(world: World) -> None:
     assert report.message_time == now and report.actor.id == "caretaker" and report.value == 5
     assert service.record_beds("s", 0, world.clock.now(), "text").status == "recorded"
     assert world.get(pk)["freeBeds"] == 0
+
+
+def test_claim_survives_recommendation_failure(
+    world: World, caplog: pytest.LogCaptureFixture
+) -> None:
+    cid, vid = world.case(), world.volunteer()
+    offer = world.offer(cid, vid)
+    with patch("garmahat.services.offers.assignment_fields", side_effect=ValueError("private")):
+        assert world.svc.claim(offer, vid, "tap", VOLUNTEER).outcome == ClaimOutcome.WON
+    assignment = world.get("CASE#" + cid, "ASSIGN#1")
+    assert assignment["volunteerId"] == vid
+    assert "recommendedShelterId" not in assignment and "recommendationReason" not in assignment
+    assert caplog.messages == [f"Shelter recommendation skipped for caseId={cid}"]
+    assert "private" not in caplog.text
 
 
 def test_claim_selects_from_city_once(ddb: BaseClient) -> None:

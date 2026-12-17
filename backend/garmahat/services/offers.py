@@ -299,6 +299,13 @@ class OfferService:
         notices = self._withdraw_after_win(offer_id, volunteer_id, at)
         return ClaimResult(ClaimOutcome.ALREADY_WON, **base, withdrawn=notices)
 
+    def _shelter_fields(self, case_id: str, case: dict, at: str) -> dict[str, str]:
+        try:
+            return assignment_fields(self.repo, case, datetime.fromisoformat(at))
+        except Exception:  # noqa: BLE001 - optional recommendations must never block a claim
+            log.warning("Shelter recommendation skipped for caseId=%s", case_id)
+            return {}
+
     def _claim_writes(
         self,
         offer: dict,
@@ -390,7 +397,7 @@ class OfferService:
                         "offerId": offer_id,
                         "claimedAt": at,
                         "offerRank": offer.get("rank"),
-                        **assignment_fields(self.repo, case, datetime.fromisoformat(at)),
+                        **self._shelter_fields(case_id, case, at),
                         "etaS": _eta(offer),
                         "actor": actor.type,
                         "actorId": actor.id,
