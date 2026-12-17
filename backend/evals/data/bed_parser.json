@@ -1,0 +1,322 @@
+[
+  {
+    "id": "BP-001",
+    "input": "0",
+    "expected": {
+      "available": 0,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-002",
+    "input": "12 beds",
+    "expected": {
+      "available": 12,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-003",
+    "input": "do bed khaali",
+    "expected": {
+      "available": 2,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-004",
+    "input": "aaj raat 4 bed hai",
+    "expected": {
+      "available": 4,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-005",
+    "input": "चार बिस्तर खाली",
+    "expected": {
+      "available": 4,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-006",
+    "input": "no beds",
+    "expected": {
+      "available": 0,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-007",
+    "input": "2-3 beds",
+    "expected": {
+      "available": 2,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-008",
+    "input": "lagbhag paanch",
+    "expected": {
+      "available": 5,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-009",
+    "input": "कुल १० बिस्तर, ३ भरे",
+    "expected": {
+      "available": 7,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-010",
+    "input": "beds full",
+    "expected": {
+      "available": 0,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-011",
+    "input": "zero",
+    "expected": {
+      "available": 0,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-012",
+    "input": "7 free out of 20",
+    "expected": {
+      "available": 7,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-013",
+    "input": "दस में से छह खाली",
+    "expected": {
+      "available": 6,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-014",
+    "input": "around 8",
+    "expected": {
+      "available": 8,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-015",
+    "input": "bed nahi pata",
+    "expected": {
+      "available": null,
+      "confidence": "low"
+    }
+  },
+  {
+    "id": "BP-016",
+    "input": "हमारे यहाँ १२ बिस्तर खाली",
+    "expected": {
+      "available": 12,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-017",
+    "input": "0",
+    "expected": {
+      "available": 0,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-018",
+    "input": "12 beds",
+    "expected": {
+      "available": 12,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-019",
+    "input": "do bed khaali",
+    "expected": {
+      "available": 2,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-020",
+    "input": "aaj raat 4 bed hai",
+    "expected": {
+      "available": 4,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-021",
+    "input": "चार बिस्तर खाली",
+    "expected": {
+      "available": 4,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-022",
+    "input": "no beds",
+    "expected": {
+      "available": 0,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-023",
+    "input": "2-3 beds",
+    "expected": {
+      "available": 2,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-024",
+    "input": "lagbhag paanch",
+    "expected": {
+      "available": 5,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-025",
+    "input": "कुल १० बिस्तर, ३ भरे",
+    "expected": {
+      "available": 7,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-026",
+    "input": "beds full",
+    "expected": {
+      "available": 0,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-027",
+    "input": "zero",
+    "expected": {
+      "available": 0,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-028",
+    "input": "7 free out of 20",
+    "expected": {
+      "available": 7,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-029",
+    "input": "दस में से छह खाली",
+    "expected": {
+      "available": 6,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-030",
+    "input": "around 8",
+    "expected": {
+      "available": 8,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-031",
+    "input": "bed nahi pata",
+    "expected": {
+      "available": null,
+      "confidence": "low"
+    }
+  },
+  {
+    "id": "BP-032",
+    "input": "हमारे यहाँ १२ बिस्तर खाली",
+    "expected": {
+      "available": 12,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-033",
+    "input": "0",
+    "expected": {
+      "available": 0,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-034",
+    "input": "12 beds",
+    "expected": {
+      "available": 12,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-035",
+    "input": "do bed khaali",
+    "expected": {
+      "available": 2,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-036",
+    "input": "aaj raat 4 bed hai",
+    "expected": {
+      "available": 4,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-037",
+    "input": "चार बिस्तर खाली",
+    "expected": {
+      "available": 4,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-038",
+    "input": "no beds",
+    "expected": {
+      "available": 0,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-039",
+    "input": "2-3 beds",
+    "expected": {
+      "available": 2,
+      "confidence": "high"
+    }
+  },
+  {
+    "id": "BP-040",
+    "input": "lagbhag paanch",
+    "expected": {
+      "available": 5,
+      "confidence": "high"
+    }
+  }
+]

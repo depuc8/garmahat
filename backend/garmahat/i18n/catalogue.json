@@ -1,0 +1,363 @@
+{
+  "reporter.ask_content": {
+    "en": "What did you see? Send a voice note or a short message.",
+    "hi-Latn": "Aapne kya dekha? Voice note ya chhota sa message bhejiye.",
+    "hi-Deva": "आपने क्या देखा? वॉइस नोट या छोटा सा मैसेज भेजिए।",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "reporter.ack": {
+    "en": "Thank you. We store your message and approximate location for 30 days to coordinate help.",
+    "hi-Latn": "Shukriya. Madad pahunchane ke liye aapka message aur lagbhag location 30 din tak rakhenge.",
+    "hi-Deva": "धन्यवाद। मदद पहुँचाने के लिए आपका संदेश और अनुमानित स्थान 30 दिन तक रखा जाएगा।",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "reporter.emergency_advice": {
+    "en": "Cold can become dangerous quickly. Move indoors or to a warm sheltered place if possible. Keep dry, cover your head and hands, and warm gradually. Avoid alcohol and direct high heat. If the person is unconscious, confused, or breathing abnormally, call 112 now and stay nearby.",
+    "hi-Latn": "Thand jaldi khatarnak ho sakti hai. Ho sake to andar ya garam surakshit jagah le jaayen. Sookha rakhein, sir aur haath dhakein, dheere-dheere garam karein. Behoshi, uljhan ya saans mein dikkat ho to abhi 112 par call karein aur paas rahen.",
+    "hi-Deva": "ठंड जल्दी खतरनाक हो सकती है। संभव हो तो अंदर या गर्म सुरक्षित जगह ले जाएँ। सूखा रखें, सिर और हाथ ढकें, धीरे-धीरे गर्म करें। बेहोशी, भ्रम या साँस में दिक्कत हो तो अभी 112 पर कॉल करें और पास रहें।",
+    "kind": "text",
+    "buttons": [],
+    "vars": [],
+    "review": "pending expert review"
+  },
+  "volunteer.guide": {
+    "en": "Approach calmly, introduce yourself, ask before helping, and respect their choice. Do not take photos. If there is immediate danger, call 112.",
+    "hi-Latn": "Shaant hokar apna parichay dein, madad se pehle poochhein aur unki marzi ka samman karein. Photo na lein. Turant khatra ho to 112 par call karein.",
+    "hi-Deva": "शांत होकर अपना परिचय दें, मदद से पहले पूछें और उनकी इच्छा का सम्मान करें। फोटो न लें। तुरंत खतरा हो तो 112 पर कॉल करें।",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "reporter.eta": {
+    "en": "A volunteer is on the way and expects to arrive in about {minutes} minutes.",
+    "hi-Latn": "Ek volunteer aa rahe hain; lagbhag {minutes} minute lagenge.",
+    "hi-Deva": "एक स्वयंसेवक आ रहे हैं; लगभग {minutes} मिनट लगेंगे।",
+    "kind": "text",
+    "buttons": [],
+    "vars": [
+      "minutes"
+    ]
+  },
+  "reporter.closed": {
+    "en": "This case was closed. Thank you!",
+    "hi-Latn": "Yeh case band ho gaya hai. Shukriya!",
+    "hi-Deva": "यह मामला बंद हो गया है। धन्यवाद!",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "reporter.late": {
+    "en": "This request is no longer open. Thank you!",
+    "hi-Latn": "Yeh request ab khuli nahi hai. Shukriya!",
+    "hi-Deva": "यह अनुरोध अब खुला नहीं है। धन्यवाद!",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "volunteer.lost_race": {
+    "en": "Thanks, {name} already took this one.",
+    "hi-Latn": "Shukriya, {name} ne yeh case le liya hai.",
+    "hi-Deva": "धन्यवाद, {name} ने यह मामला ले लिया है।",
+    "kind": "text",
+    "buttons": [],
+    "vars": [
+      "name"
+    ]
+  },
+  "volunteer.busy": {
+    "en": "You already have {case_id}.",
+    "hi-Latn": "Aapke paas pehle se {case_id} hai.",
+    "hi-Deva": "आपके पास पहले से {case_id} है।",
+    "kind": "text",
+    "buttons": [],
+    "vars": [
+      "case_id"
+    ]
+  },
+  "volunteer.off_duty": {
+    "en": "You are off duty; send start to go on duty.",
+    "hi-Latn": "Aap duty par nahi hain; duty shuru karne ke liye start bhejein.",
+    "hi-Deva": "आप ड्यूटी पर नहीं हैं; ड्यूटी शुरू करने के लिए start भेजें।",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "volunteer.signin_link": {
+    "en": "Sign in here: {url}",
+    "hi-Latn": "Yahan sign in karein: {url}",
+    "hi-Deva": "यहाँ साइन इन करें: {url}",
+    "kind": "text",
+    "buttons": [],
+    "vars": [
+      "url"
+    ]
+  },
+  "volunteer.offer": {
+    "en": "Garmahat request {case_id}: {need} near {place}, about {minutes} min away. Can you go now?",
+    "hi-Latn": "Garmahat request {case_id}: {place} ke paas {need}, lagbhag {minutes} minute door. Kya abhi ja sakte hain?",
+    "hi-Deva": "Garmahat अनुरोध {case_id}: {place} के पास {need}, लगभग {minutes} मिनट दूर। क्या अभी जा सकते हैं?",
+    "kind": "buttons",
+    "buttons": [],
+    "vars": [
+      "case_id",
+      "minutes",
+      "need",
+      "place"
+    ]
+  },
+  "volunteer.duty_check": {
+    "en": "You have been on duty since {since}. If we do not hear from you, duty ends at {until}.",
+    "hi-Latn": "Aap {since} se duty par hain. Jawab na mila to {until} par duty band ho jayegi.",
+    "hi-Deva": "आप {since} से ड्यूटी पर हैं। जवाब न मिलने पर {until} पर ड्यूटी बंद हो जाएगी।",
+    "kind": "buttons",
+    "buttons": [],
+    "vars": [
+      "since",
+      "until"
+    ]
+  },
+  "volunteer.surge": {
+    "en": "Cold-wave alert for {place} tonight ({temp} °C). Can you go out between {start} and {end}?",
+    "hi-Latn": "Aaj raat {place} mein sheet-lehar alert ({temp} °C). {start} se {end} ke beech ja sakte hain?",
+    "hi-Deva": "आज रात {place} में शीतलहर चेतावनी ({temp} °C)। {start} से {end} के बीच जा सकते हैं?",
+    "kind": "buttons",
+    "buttons": [],
+    "vars": [
+      "end",
+      "place",
+      "start",
+      "temp"
+    ]
+  },
+  "volunteer.bed_prompt": {
+    "en": "How many beds are free tonight at {shelter}? Reply with a number or voice note.",
+    "hi-Latn": "{shelter} mein aaj raat kitne bed khaali hain? Number ya voice note bhejein.",
+    "hi-Deva": "{shelter} में आज रात कितने बिस्तर खाली हैं? संख्या या वॉइस नोट भेजें।",
+    "kind": "text",
+    "buttons": [],
+    "vars": [
+      "shelter"
+    ]
+  },
+  "volunteer.arrival": {
+    "en": "{count} person(s) ({needs}) arriving at {shelter} in about {minutes} min. Can you take them?",
+    "hi-Latn": "{count} log ({needs}) lagbhag {minutes} minute mein {shelter} aa rahe hain. Kya le sakte hain?",
+    "hi-Deva": "{count} व्यक्ति ({needs}) लगभग {minutes} मिनट में {shelter} पहुँच रहे हैं। क्या आप उन्हें ले सकते हैं?",
+    "kind": "buttons",
+    "buttons": [],
+    "vars": [
+      "count",
+      "minutes",
+      "needs",
+      "shelter"
+    ]
+  },
+  "volunteer.staff_alert": {
+    "en": "Garmahat {type} alert: {details}. Open dashboard: {url}",
+    "hi-Latn": "Garmahat {type} alert: {details}. Dashboard kholein: {url}",
+    "hi-Deva": "Garmahat {type} चेतावनी: {details}। डैशबोर्ड खोलें: {url}",
+    "kind": "text",
+    "buttons": [],
+    "vars": [
+      "details",
+      "type",
+      "url"
+    ]
+  },
+  "reporter.followup.RESP": {
+    "en": "Is the person responsive? Reply using a button.",
+    "hi-Latn": "Kya vyakti jawab de rahe hain? Button se jawab dein.",
+    "hi-Deva": "क्या व्यक्ति जवाब दे रहे हैं? बटन से जवाब दें।",
+    "kind": "buttons",
+    "buttons": [],
+    "vars": []
+  },
+  "reporter.followup.KIDS": {
+    "en": "Are children with the person? Reply using a button.",
+    "hi-Latn": "Kya bachche saath hain? Button se jawab dein.",
+    "hi-Deva": "क्या बच्चे साथ हैं? बटन से जवाब दें।",
+    "kind": "buttons",
+    "buttons": [],
+    "vars": []
+  },
+  "reporter.followup.COUNT": {
+    "en": "How many people need help? Reply using a button.",
+    "hi-Latn": "Kitne logon ko madad chahiye? Button se jawab dein.",
+    "hi-Deva": "कितने लोगों को मदद चाहिए? बटन से जवाब दें।",
+    "kind": "buttons",
+    "buttons": [],
+    "vars": []
+  },
+  "test.role_switched": {
+    "en": "Test role switched. Simulated phone.",
+    "hi-Latn": "Test role badla gaya. Simulated phone.",
+    "hi-Deva": "परीक्षण भूमिका बदली गई। Simulated phone।",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "test.pin_received": {
+    "en": "Test PIN received. Simulated phone.",
+    "hi-Latn": "Test PIN mila. Simulated phone.",
+    "hi-Deva": "परीक्षण PIN मिला। Simulated phone।",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "sim.banner": {
+    "en": "Simulated phones. Messages enter the same AWS pipeline as WhatsApp (End User Messaging Social event format → SNS → SQS → Lambda).",
+    "hi-Latn": "Simulated phones. Messages enter the same AWS pipeline as WhatsApp (End User Messaging Social event format → SNS → SQS → Lambda).",
+    "hi-Deva": "Simulated phones. Messages enter the same AWS pipeline as WhatsApp (End User Messaging Social event format → SNS → SQS → Lambda).",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "ai.stub": {
+    "en": "AI triage: stub (Bedrock access pending)",
+    "hi-Latn": "AI triage: stub (Bedrock access pending)",
+    "hi-Deva": "AI triage: stub (Bedrock access pending)",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "reporter.ask_location": {
+    "en": "Reporter ask location",
+    "hi-Latn": "Reporter ask location",
+    "hi-Deva": "Reporter ask location",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "reporter.ask_responsive": {
+    "en": "Reporter ask responsive",
+    "hi-Latn": "Reporter ask responsive",
+    "hi-Deva": "Reporter ask responsive",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "reporter.case_received": {
+    "en": "Reporter case received",
+    "hi-Latn": "Reporter case received",
+    "hi-Deva": "Reporter case received",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "reporter.case_update": {
+    "en": "Reporter case update",
+    "hi-Latn": "Reporter case update",
+    "hi-Deva": "Reporter case update",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "reporter.no_report": {
+    "en": "Reporter no report",
+    "hi-Latn": "Reporter no report",
+    "hi-Deva": "Reporter no report",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "reporter.location_confirm": {
+    "en": "Reporter location confirm",
+    "hi-Latn": "Reporter location confirm",
+    "hi-Deva": "Reporter location confirm",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "volunteer.assignment": {
+    "en": "Volunteer assignment",
+    "hi-Latn": "Volunteer assignment",
+    "hi-Deva": "Volunteer assignment",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "volunteer.arrived": {
+    "en": "Volunteer arrived",
+    "hi-Latn": "Volunteer arrived",
+    "hi-Deva": "Volunteer arrived",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "volunteer.still_going": {
+    "en": "Volunteer still going",
+    "hi-Latn": "Volunteer still going",
+    "hi-Deva": "Volunteer still going",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "volunteer.cant_find": {
+    "en": "Volunteer cant find",
+    "hi-Latn": "Volunteer cant find",
+    "hi-Deva": "Volunteer cant find",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "volunteer.sos": {
+    "en": "Volunteer sos",
+    "hi-Latn": "Volunteer sos",
+    "hi-Deva": "Volunteer sos",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "volunteer.outcome": {
+    "en": "Volunteer outcome",
+    "hi-Latn": "Volunteer outcome",
+    "hi-Deva": "Volunteer outcome",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "volunteer.pass_reason": {
+    "en": "Volunteer pass reason",
+    "hi-Latn": "Volunteer pass reason",
+    "hi-Deva": "Volunteer pass reason",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "volunteer.pickup": {
+    "en": "Volunteer pickup",
+    "hi-Latn": "Volunteer pickup",
+    "hi-Deva": "Volunteer pickup",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "reporter.claim_eta": {
+    "en": "Reporter claim eta",
+    "hi-Latn": "Reporter claim eta",
+    "hi-Deva": "Reporter claim eta",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "volunteer.claim_late": {
+    "en": "Volunteer claim late",
+    "hi-Latn": "Volunteer claim late",
+    "hi-Deva": "Volunteer claim late",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "volunteer.case_gone": {
+    "en": "Volunteer case gone",
+    "hi-Latn": "Volunteer case gone",
+    "hi-Deva": "Volunteer case gone",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  }
+}
