@@ -28,6 +28,7 @@ const wildcardActions = new Map<string, string>([
   ["states:sendtasksuccess", "Task-token callbacks have no IAM resource type."],
   ["transcribe:starttranscriptionjob", "Starting batch jobs has no IAM resource type."],
   ["transcribe:gettranscriptionjob", "Polling batch jobs has no IAM resource type."],
+  ["polly:synthesizespeech", "Synthesizing speech has no IAM resource type."],
 ]);
 
 const retentionPolicy = "Api/LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8aServiceRoleDefaultPolicyADDA7DEB";

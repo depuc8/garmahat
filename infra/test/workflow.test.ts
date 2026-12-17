@@ -1,4 +1,4 @@
-import { Template } from "aws-cdk-lib/assertions";
+import { Match, Template } from "aws-cdk-lib/assertions";
 import { expect, test } from "vitest";
 import { createApp } from "../bin/garmahat";
 import { dev } from "../config/dev";
@@ -88,6 +88,21 @@ test("case machine, callback timeout, and per-function workflow permissions", ()
     Action: "transcribe:GetTranscriptionJob", Effect: "Allow", Resource: "*",
     Condition: { StringEquals: { "aws:RequestedRegion": "ap-south-1" } },
   }]);
+  const messenger = grants(core, "garmahat.services.messenger.handler");
+  expect(messenger.filter(g => g.action.startsWith("polly:"))).toEqual([{
+    action: "polly:SynthesizeSpeech", resource: "*",
+    condition: { StringEquals: { "aws:RequestedRegion": "ap-south-1" } },
+  }]);
+  const audioGrants = messenger.filter(g => g.action.startsWith("s3:"));
+  expect(audioGrants.map(g => g.action).sort()).toEqual(["s3:GetObject", "s3:ListBucket", "s3:PutObject"]);
+  for (const grant of audioGrants) {
+    expect(JSON.stringify(grant.resource)).toContain("AudioOut");
+    if (grant.action === "s3:ListBucket") {
+      expect(grant.condition).toEqual({ StringLike: { "s3:prefix": "out/*.ogg" } });
+    } else {
+      expect(JSON.stringify(grant.resource)).toContain("/out/*");
+    }
+  }
   const worker = grants(core, "garmahat.handlers.workflow.handler");
   expect(worker.filter(g => g.action.startsWith("geo-routes:"))).toEqual([]);
   core.hasResourceProperties("AWS::Lambda::Function", {
@@ -143,3 +158,17 @@ test("ops-reset: no reserved concurrency, least-privilege IAM, name exported", (
   expect(grants.some(g => g.action === "lambda:InvokeFunction")).toBe(false);
   expect(Object.keys(core.toJSON().Outputs ?? {}).some(k => k.includes("OpsResetFunctionName"))).toBe(true);
 });
+
+
+test("messenger media posting is limited to the configured WhatsApp origin", () => {
+  const phone = "arn:aws:social-messaging:ap-south-1:123456789012:phone-number-id/phone-number-id-test";
+  const app = createApp(undefined, { whatsappOriginArn: phone });
+  const core = Template.fromJSON(app.synth().getStackByName("Core").template);
+  core.hasResourceProperties("AWS::IAM::Policy", {
+    PolicyDocument: { Statement: Match.arrayWith([{
+      Effect: "Allow",
+      Action: ["social-messaging:SendWhatsAppMessage", "social-messaging:PostWhatsAppMessageMedia"],
+      Resource: phone,
+    }]) },
+  });
+}, 60000);

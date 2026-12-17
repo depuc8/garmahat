@@ -9,6 +9,7 @@ import { gmFunction } from "./core-function";
 export interface VoiceResources {
   media: s3.IBucket;
   sim: s3.IBucket;
+  audioOut: s3.IBucket;
   dataKey: kms.IKey;
   piiKey: kms.IKey;
 }
@@ -81,6 +82,7 @@ export class CoreWorkflow extends Construct {
     const messenger = gmFunction(this, "VoiceMessenger", {
       handler: "garmahat.services.messenger.handler",
       environment: { ...environment, WHATSAPP_ORIGIN: origin, NOTICE_PII_KEY_ARN: voice.piiKey.keyArn,
+        AUDIO_OUT_BUCKET: voice.audioOut.bucketName, OUTCOME_VOICE_NOTE: String(dev.outcome_voice_note),
         WHATSAPP_META_VERSION: this.node.tryGetContext("whatsappMetaVersion") ?? "v22.0" },
     });
     voice.dataKey.grant(media, "kms:Decrypt", "kms:Encrypt", "kms:DescribeKey", "kms:GenerateDataKey");
@@ -92,7 +94,18 @@ export class CoreWorkflow extends Construct {
     this.messenger = messenger;
     this.bindMessenger(worker);
     grant(messenger, ["GetItem", "PutItem", "UpdateItem"], ["OUTMSG#*"]);
-    grant(messenger, ["PutItem"], ["SIMPHONE#*"]);
+    grant(messenger, ["GetItem", "PutItem"], ["SIMPHONE#*"]);
+    messenger.addToRolePolicy(new iam.PolicyStatement({
+      actions: ["polly:SynthesizeSpeech"], resources: ["*"],
+      conditions: { StringEquals: { "aws:RequestedRegion": "ap-south-1" } },
+    }));
+    messenger.addToRolePolicy(new iam.PolicyStatement({
+      actions: ["s3:GetObject", "s3:PutObject"], resources: [voice.audioOut.arnForObjects("out/*")],
+    }));
+    messenger.addToRolePolicy(new iam.PolicyStatement({
+      actions: ["s3:ListBucket"], resources: [voice.audioOut.bucketArn],
+      conditions: { StringLike: { "s3:prefix": "out/*.ogg" } },
+    }));
     const audio = voice.media.arnForObjects("media/*/*/audio");
     const transcripts = voice.media.arnForObjects("text/transcribe/*");
     media.addToRolePolicy(new iam.PolicyStatement({
@@ -114,7 +127,7 @@ export class CoreWorkflow extends Construct {
         actions: ["social-messaging:GetWhatsAppMessageMedia"], resources: [phone],
       }));
       messenger.addToRolePolicy(new iam.PolicyStatement({
-        actions: ["social-messaging:SendWhatsAppMessage"], resources: [phone],
+        actions: ["social-messaging:SendWhatsAppMessage", "social-messaging:PostWhatsAppMessageMedia"], resources: [phone],
       }));
     }
 

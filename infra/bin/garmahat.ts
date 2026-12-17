@@ -8,11 +8,14 @@ import { FoundationStack } from "../lib/stacks/foundation";
 import { ObservabilityStack } from "../lib/stacks/observability";
 import { WebStack } from "../lib/stacks/web";
 
-export function createApp(region: string = process.env.CDK_DEFAULT_REGION || dev.env.region) {
+export function createApp(
+  region: string = process.env.CDK_DEFAULT_REGION || dev.env.region,
+  context?: Record<string, unknown>,
+) {
   if (region !== "ap-south-1" || dev.env.region !== "ap-south-1") {
     throw new Error("Garmahat is restricted to ap-south-1");
   }
-  const app = new App();
+  const app = new App({ context });
   Tags.of(app).add("project", "garmahat");
   Tags.of(app).add("stage", dev.stage);
   const props = { env: dev.env };
@@ -26,7 +29,7 @@ export function createApp(region: string = process.env.CDK_DEFAULT_REGION || dev
   const { resources: data } = new DataStack(app, "Data", { ...props, dataKey, reportOrigins });
   const { workflow } = new CoreStack(app, "Core", {
     ...props, table: data.coreTable, alarmTopic, voice: {
-      media: data.mediaBucket, sim: data.simMediaBucket, dataKey, piiKey,
+      media: data.mediaBucket, sim: data.simMediaBucket, audioOut: data.audioOutBucket, dataKey, piiKey,
     },
   });
   const channels = new ChannelsStack(app, "Channels", {

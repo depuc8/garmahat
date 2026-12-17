@@ -168,7 +168,23 @@ class EumSocialAdapter(ChannelAdapter):
         )
 
     def send(self, to: str, message: Rendered, case_ref: str | None = None) -> str:
-        return self._post(to=whatsapp_number(to), **_meta(message))["messageId"]
+        recipient = whatsapp_number(to)
+        if message.kind == "audio" and message.payload.get("voice"):
+            if not self.s3:
+                raise ValueError("Expected outbound S3 client")
+            url = self.s3.generate_presigned_url(
+                "get_object",
+                Params={"Bucket": self.bucket, "Key": message.payload["mediaKey"]},
+                ExpiresIn=120,
+            )
+            media_id = self.client.post_whatsapp_message_media(
+                originationPhoneNumberId=self.phone_id,
+                sourceS3PresignedUrl={"url": url, "headers": {"Content-Type": "audio/ogg"}},
+            )["mediaId"]
+            return self._post(to=recipient, type="audio", audio={"id": media_id, "voice": True})[
+                "messageId"
+            ]
+        return self._post(to=recipient, **_meta(message))["messageId"]
 
     def fetch_media(self, media_id: str, dest_key: str) -> str:
         if self.s3:

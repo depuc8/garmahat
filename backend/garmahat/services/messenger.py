@@ -1,26 +1,42 @@
 import json
+import logging
 import os
 from base64 import b64decode
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from importlib.resources import files
 from typing import Any
 
 import boto3
+from botocore.client import BaseClient
+from botocore.exceptions import ClientError
 
-from garmahat.adapters.channel import ChannelAdapter, OutboundMessage, PartyRef, Rendered
+from garmahat.adapters.channel import (
+    AudioAttachment,
+    ChannelAdapter,
+    OutboundMessage,
+    PartyRef,
+    Rendered,
+)
 from garmahat.adapters.delivery import deliver_once
 from garmahat.adapters.eum_social import EumSocialAdapter, whatsapp_number
 from garmahat.adapters.fake import FakeAdapter
+from garmahat.adapters.polly import AwsPolly, Polly, SpeechLanguage
 from garmahat.adapters.sim import SimAdapter
 from garmahat.contracts import EventEnvelope
 from garmahat.services.parties import language
 from garmahat.services.workflow import repository
 
+log = logging.getLogger(__name__)
+
 CATALOGUE = json.loads(files("garmahat.i18n").joinpath("catalogue.json").read_text())
 
 
 def render(msg: OutboundMessage) -> Rendered:
+    if msg.attachments:
+        (audio,) = msg.attachments
+        return Rendered("audio", {"mediaKey": audio.key, "voice": True})
     entry = CATALOGUE[msg.key]
     lang = "hi-Deva" if msg.to.language == "hi" else msg.to.language
     params = dict(msg.params, mode="R" if msg.mode == "real" else f"D.{msg.drill_id}")
@@ -136,11 +152,20 @@ def _whatsapp(actor: str, ciphertext: str, *, legacy: bool = False) -> tuple[Eum
     return adapter, number
 
 
-def contact(table: Any, party: dict, role: str, key: str, oid: str, params: dict) -> str:
+def contact(
+    table: Any,
+    party: dict,
+    role: str,
+    key: str,
+    oid: str,
+    params: dict,
+    *,
+    outcomes: list[str] | None = None,
+) -> str:
     pid, channel = party["id"], party["channel"]
     receipt = f"{oid}:{key}:{pid}"
+    event = {"actor": pid, "role": role, "key": key, "receipt": receipt, "params": params}
     if channel == "whatsapp":
-        event = {"actor": pid, "role": role, "key": key, "receipt": receipt, "params": params}
         result = boto3.client("lambda").invoke(
             FunctionName=os.environ["MESSENGER_ARN"], Payload=json.dumps(event).encode()
         )
@@ -152,11 +177,76 @@ def contact(table: Any, party: dict, role: str, key: str, oid: str, params: dict
         ]
         recipient = PartyRef(pid, role, "sim", row["language"])
         send(OutboundMessage(recipient, key, receipt, params), table, {"sim": SimAdapter(table)})
+    if outcomes and channel in ("sim", "whatsapp") and (arn := os.getenv("MESSENGER_ARN")):
+        try:
+            boto3.client("lambda").invoke(
+                FunctionName=arn,
+                InvocationType="Event",
+                Payload=json.dumps(dict(event, channel=channel, voiceOutcomes=outcomes)).encode(),
+            )
+        except Exception:  # noqa: BLE001 - auxiliary delivery must not affect the text
+            log.warning("outcome.voice_enqueue_failed caseId=%s", params["case_id"])
     shown = dict(params, case_id=params["case_ref"]) if "case_ref" in params else params
     return CATALOGUE[key]["en"].format_map(shown)
 
 
+def outcome_audio(
+    msg: OutboundMessage, outcomes: list[str], polly: Polly, s3: BaseClient, bucket: str
+) -> AudioAttachment:
+    hindi = msg.to.language in ("hi", "hi-Deva", "hi-Latn")
+    lang: SpeechLanguage = "hi-IN" if hindi else "en-IN"
+    codes = "+".join(sorted(outcomes))
+    key = f"out/{msg.params['case_id']}/{codes}/{lang}.ogg"
+    # With prefix-scoped listing, an absent object is distinguishable from denied access.
+    objects = s3.list_objects_v2(Bucket=bucket, Prefix=key).get("Contents", [])
+    if not any(obj["Key"] == key for obj in objects):
+        spoken = replace(msg, to=replace(msg.to, language="hi-Deva" if hindi else "en"))
+        audio = polly.synthesize(render(spoken).payload["text"], lang)
+        try:
+            s3.put_object(
+                Bucket=bucket, Key=key, Body=audio, ContentType="audio/ogg", IfNoneMatch="*"
+            )
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] not in ("PreconditionFailed", "412"):
+                raise
+    return AudioAttachment(key)
+
+
+def outcome_voice(event: dict) -> None:
+    if os.getenv("OUTCOME_VOICE_NOTE", "true") != "true":
+        return
+    try:
+        repo = repository()
+        actor, channel = event["actor"], event["channel"]
+        table = boto3.resource("dynamodb").Table(repo.table)
+        if channel == "sim":
+            row = repo.read_item(f"SIMPHONE#{actor}")
+            adapter, number, last = SimAdapter(table), None, None
+        else:
+            row = repo.read_item(f"PARTY#{actor}")
+            if not row.get("phoneEnc") or not os.environ["WHATSAPP_ORIGIN"]:
+                return
+            last = datetime.fromisoformat(row["lastMessageAt"])
+            if not window_open(last, repo.clock.now()):
+                return
+            adapter, number = _whatsapp(actor, row["phoneEnc"])
+        party = PartyRef(actor, "reporter", channel, row["language"], last)
+        msg = OutboundMessage(party, event["key"], event["receipt"] + ":voice", event["params"])
+        s3 = boto3.client("s3")
+        bucket = os.environ["AUDIO_OUT_BUCKET"]
+        if isinstance(adapter, EumSocialAdapter):
+            adapter.s3, adapter.bucket = s3, bucket
+        audio = outcome_audio(
+            msg, event["voiceOutcomes"], AwsPolly(boto3.client("polly")), s3, bucket
+        )
+        send(replace(msg, attachments=(audio,)), table, {channel: adapter}, number=number)
+    except Exception:  # noqa: BLE001 - avoid logging audio, text, or channel details
+        log.warning("outcome.voice_failed caseId=%s", event["params"]["case_id"])
+
+
 def handler(event: dict, context: object) -> None:
+    if "voiceOutcomes" in event:
+        return outcome_voice(event)
     if "reportId" in event:
         return voice_cut_notice(event, context)
     try:
