@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { PhoneSim, SimBanner, clearMedia, type SimClient, type SimPhone } from "@garmahat/shared";
 import { liveConfig, simClient as defaultClient } from "../client";
 import { clearAll } from "../mocks/store";
+import type { StaffSession } from "../components/SignIn";
 
 function usePhones(client: SimClient) {
   const [phones, setPhones] = useState<SimPhone[] | null>(null);
@@ -13,7 +14,7 @@ function usePhones(client: SimClient) {
   return { phones, error };
 }
 
-export function SimPage({ client = defaultClient }: { client?: SimClient }) {
+export function SimPage({ client = defaultClient, session }: { client?: SimClient; session?: StaffSession }) {
   const { phones, error } = usePhones(client);
   const [epoch, setEpoch] = useState(0);
   // Test phones (zz-*) stay out of the walkthrough grid; /sim?test=1 shows them for smoke tests.
@@ -21,16 +22,24 @@ export function SimPage({ client = defaultClient }: { client?: SimClient }) {
   const shown = (phones ?? []).filter((p) => params.get("test") === "1" || !p.id.startsWith("zz-"));
   return (
     <>
+      <header className="gm-simhead">
+        <strong className="gm-brand">Garmahat</strong>
+        <span className="gm-spacer" />
+        {!liveConfig && (
+          <button type="button" className="gm-btn" onClick={() => { clearAll(); clearMedia(); setEpoch((e) => e + 1); }}>
+            Clear chats
+          </button>
+        )}
+        {liveConfig && session && (
+          <>
+            <span className="gm-meta">Signed in as {session.user}</span>
+            <button type="button" className="gm-btn" onClick={session.signOut}>Sign out</button>
+          </>
+        )}
+        <a href="/" target="_blank" rel="noopener">Open dashboard ↗</a>
+      </header>
       <SimBanner />
       <main className="gm-page">
-        <div className="gm-toolbar">
-          <h1>Phone simulator</h1>
-          {!liveConfig && (
-            <button type="button" className="gm-btn" onClick={() => { clearAll(); clearMedia(); setEpoch((e) => e + 1); }}>
-              Clear chats
-            </button>
-          )}
-        </div>
         {error && <p className="gm-error" role="alert">{error}</p>}
         {!phones && !error && <p className="gm-meta">Loading phones…</p>}
         <div className="gm-grid">
