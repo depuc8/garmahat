@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 import math
 import os
 import re
@@ -154,6 +155,11 @@ def record(
             caseId=cid,
             reportId=report_id,
             channel=party.channel,
+            **(
+                {"noticeLanguage": party.language, "noticePhoneEnc": message.sender.phone_enc}
+                if message.kind == "audio" and party.channel != "web"
+                else {}
+            ),
             receivedAt=stamp(message.received_at),
             event=event.model_dump(mode="json", exclude_none=True),
             ttl=int(now.timestamp()) + 30 * 86400,
@@ -198,7 +204,11 @@ def handle(
     pepper: bytes,
     geocoder: Geocoder = DEFAULT_GEOCODER,
 ) -> str | None:
-    if message.kind not in ("text", "location", "audio", "image"):
+    if message.kind == "image":
+        digest = hashlib.sha256(message.channel_message_id.encode()).hexdigest()
+        logging.getLogger(__name__).info("media.image_discarded messageId=%s", digest)
+        return None
+    if message.kind not in ("text", "location", "audio"):
         return None
     party, write = parties.resolve(table, repo, message, pepper)
     if party.role != "reporter":

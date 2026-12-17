@@ -55,8 +55,12 @@ export class ApiStack extends Stack {
 
     const inject = gmFunction(this, "SimInject", {
       handler: "garmahat.handlers.sim_inject.handler",
-      environment: { INBOUND_TOPIC_ARN: props.inboundTopic.topicArn, TABLE_NAME: props.table.tableName },
+      environment: { INBOUND_TOPIC_ARN: props.inboundTopic.topicArn, TABLE_NAME: props.table.tableName,
+        SIM_MEDIA_BUCKET: props.simMediaBucket.bucketName },
     });
+    inject.addToRolePolicy(new iam.PolicyStatement({
+      actions: ["s3:DeleteObject"], resources: [props.simMediaBucket.arnForObjects("sim-media/*")],
+    }));
     inject.addToRolePolicy(new iam.PolicyStatement({
       actions: ["sns:Publish"], resources: [props.inboundTopic.topicArn],
     }));

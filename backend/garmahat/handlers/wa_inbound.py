@@ -1,5 +1,6 @@
 import hashlib
 import os
+from base64 import b64encode
 from functools import cache
 from typing import Any
 
@@ -28,13 +29,25 @@ def _resources() -> tuple[Any, bytes, CaseRepository]:
     return table, secret["SecretString"].encode(), repo
 
 
+def encrypt_notice_phone(number: str, digest: str) -> str:
+    result = boto3.client("kms").encrypt(
+        KeyId=os.environ["NOTICE_PII_KEY_ARN"],
+        Plaintext=number.encode(),
+        EncryptionContext={"purpose": "voice-cut-notice", "reporterId": digest},
+    )
+    return b64encode(result["CiphertextBlob"]).decode()
+
+
 def handler(event: dict, context: object) -> dict:
     table, pepper, repo = _resources()
     failed = []
     for record in event["Records"]:
         try:
-            for message in parse(record, pepper):
+            for message in parse(record, pepper, encrypt_notice_phone):
                 if isinstance(message, InboundMessage):
+                    if message.kind == "image":
+                        intake.handle(message, table=table, repo=repo, pepper=pepper)
+                        continue
                     deliver_once(
                         table,
                         "INMSG#" + _key(message),

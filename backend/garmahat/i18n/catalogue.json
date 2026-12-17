@@ -7,6 +7,12 @@
     "buttons": [],
     "vars": []
   },
+  "reporter.voice_cut": {
+    "kind": "text",
+    "en": "We used the first 2 minutes of your voice note. Please send any other details in a new message.",
+    "hi-Latn": "Humne aapke voice note ke pehle 2 minute sune. Baaki jaankari naye message mein bhejein.",
+    "hi-Deva": "हमने आपके वॉइस नोट के पहले 2 मिनट सुने। बाकी जानकारी नए संदेश में भेजें।"
+  },
   "reporter.ack": {
     "en": "Thank you. We store your message and approximate location for 30 days to coordinate help.",
     "hi-Latn": "Shukriya. Madad pahunchane ke liye aapka message aur lagbhag location 30 din tak rakhenge.",

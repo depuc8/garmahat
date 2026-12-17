@@ -84,7 +84,18 @@ def decision(repo: CaseRepository, event: dict) -> dict:
     if case.get("roundUntil"):
         prefix = f"OFFER#{case['dispatchEpoch']}#{case['round']}#"
         case["pending"] = any(o["state"] == "PENDING" for o in repo.query(f"CASE#{cid}", prefix))
-    return decide(case, repo.clock.now(), event)
+    result = decide(case, repo.clock.now(), event)
+    if result["action"] == "TRIAGE":
+        for link in repo.query(f"CASE#{cid}", "REPORT#"):
+            rid = link["reportId"]
+            report = repo.read_item(f"REPORT#{rid}")
+            if (
+                report.get("kind") == "audio"
+                and report.get("channel") in ("sim", "whatsapp")
+                and "transcriptStatus" not in report
+            ):
+                return dict(result, action="TRANSCRIBE", reportId=rid)
+    return result
 
 
 def decider(event: dict, context: object) -> dict:

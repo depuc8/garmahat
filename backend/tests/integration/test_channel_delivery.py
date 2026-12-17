@@ -1,3 +1,4 @@
+import io
 import json
 import logging
 from collections.abc import Iterator
@@ -379,3 +380,55 @@ def test_intake_signals_after_commit(
         assert "wait" not in repo.read(cid)
         assert client.send_task_success.call_args.kwargs["taskToken"] == kind
     assert client.send_task_success.call_count == 2
+
+
+def test_image_discard(table: Any, clock: FakeClock, caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO)
+    receive(inbound({"kind": "image", "mediaKey": "sim-media/p/discard", "mimeType": "image/png"}))
+    assert len(caplog.records) == 1
+    assert caplog.records[0].message.startswith("media.image_discarded messageId=")
+    assert "sim-media/p/discard" not in caplog.text
+    assert len(items(table)) == 2  # The simulated phone and its directory row.
+
+
+def test_voice_is_collected_before_triage(
+    table: Any, ddb: BaseClient, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from garmahat.handlers.media_processor import collect
+    from garmahat.services.workflow import decision
+
+    receive(inbound(PIN), inbound(VOICE), inbound(TEXT))
+    [case] = items(table, "CASE#", "META")
+    cid = case["caseId"]
+    repo = CaseRepository(ddb, table.name, clock)
+    repo.commit(
+        repo.update(
+            repo.get(cid),
+            {
+                "state": "NEW",
+                "contentUntil": case["createdAt"],
+            },
+        )
+    )
+    event = {"caseId": cid, "epoch": 1}
+    selected = decision(repo, event)
+    assert selected["action"] == "TRANSCRIBE"
+    report = repo.read_item("REPORT#" + selected["reportId"])
+    s3 = Mock()
+    items_at_boundary = [
+        {"type": "pronunciation", "end_time": "120", "alternatives": [{"content": "Help"}]},
+        {"type": "pronunciation", "end_time": "121", "alternatives": [{"content": "extra"}]},
+    ]
+    s3.get_object.return_value = {
+        "Body": io.BytesIO(json.dumps({"results": {"items": items_at_boundary}}).encode())
+    }
+    collect(repo, s3, "media", repo.get(cid), report, completed=True)
+    after = decision(repo, event)
+    assert after["action"] == "TRIAGE" and after["seen"] == selected["seen"] + 1
+    assert repo.read_item(report["PK"])["text"] == "Help"
+    monkeypatch.setattr(messenger, "repository", lambda: repo)
+    monkeypatch.setattr(messenger.boto3, "resource", lambda _: Mock(Table=Mock(return_value=table)))
+    messenger.voice_cut_notice(selected, None)
+    messenger.voice_cut_notice(selected, None)
+    [notice] = [r for r in items(table, PHONE["PK"], "MSG#") if "2 minutes" in r["payload"]]
+    assert notice["kind"] == "text"
