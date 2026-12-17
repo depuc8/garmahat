@@ -204,7 +204,7 @@ def test_define_and_create_challenges() -> None:
     assert bad["issueTokens"] is False and bad["failAuthentication"] is True
     created = {"request": {}, "response": {}}
     auth_triggers.create(created)
-    assert created["response"]["publicChallengeParameters"] == {}
+    assert created["response"]["publicChallengeParameters"] == {"kind": "volunteer_link"}
 
 
 def test_handler_dispatch_rejects_unknown_source() -> None:
