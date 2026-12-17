@@ -3,9 +3,11 @@ import {
   aws_kms as kms, aws_s3 as s3, aws_secretsmanager as secrets,
 } from "aws-cdk-lib";
 import { Construct } from "constructs";
+import { CoreWorkflow } from "./core-workflow";
 import { gmFunction } from "./core-function";
 
 export interface ReportApiProps {
+  readonly workflow: CoreWorkflow;
   table: ddb.ITable;
   dataKey: kms.IKey;
   phoneHashPepper: secrets.ISecret;
@@ -33,6 +35,7 @@ export class ReportApi extends Construct {
         REPORT_ORIGINS: props.origins.join(","), REPORT_WHATSAPP_NUMBER: props.whatsappNumber,
       },
     });
+    props.workflow.bindIntake(fn);
     props.phoneHashPepper.grantRead(fn);
     fn.addToRolePolicy(new iam.PolicyStatement({
       actions: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"],

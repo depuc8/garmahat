@@ -4,9 +4,11 @@ import {
   aws_secretsmanager as secrets, aws_sns as sns, aws_sns_subscriptions as subscriptions, aws_sqs as sqs,
 } from "aws-cdk-lib";
 import { Construct } from "constructs";
+import { CoreWorkflow } from "./core-workflow";
 import { gmFunction } from "./core-function";
 
 export interface ChannelsInboundProps {
+  readonly workflow: CoreWorkflow;
   readonly table: ddb.ITable;
   readonly dataKey: kms.IKey;
   readonly phoneHashPepper: secrets.ISecret;
@@ -49,6 +51,7 @@ export class ChannelsInbound extends Construct {
     fn.addEventSource(new sources.SqsEventSource(queue, {
       maxConcurrency: 2, batchSize: 5, reportBatchItemFailures: true,
     }));
+    props.workflow.bindIntake(fn);
     props.phoneHashPepper.grantRead(fn);
     fn.addToRolePolicy(new iam.PolicyStatement({
       actions: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:ConditionCheckItem"],

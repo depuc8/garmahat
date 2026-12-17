@@ -24,14 +24,14 @@ export function createApp(region: string = process.env.CDK_DEFAULT_REGION || dev
     throw new Error("reportWhatsappNumber must be the business number with country code, digits only");
   }
   const { resources: data } = new DataStack(app, "Data", { ...props, dataKey, reportOrigins });
+  const { workflow } = new CoreStack(app, "Core", { ...props, table: data.coreTable, alarmTopic });
   const channels = new ChannelsStack(app, "Channels", {
-    ...props, table: data.coreTable, dataKey, phoneHashPepper, alarmTopic,
+    ...props, table: data.coreTable, dataKey, phoneHashPepper, alarmTopic, workflow,
   });
   const inboundTopic = channels.inboundTopic;
-  new CoreStack(app, "Core", { ...props, table: data.coreTable });
   new ApiStack(app, "Api", {
     ...props, table: data.coreTable, dataKey, simMediaBucket: data.simMediaBucket, inboundTopic,
-    report: { phoneHashPepper, mediaBucket: data.mediaBucket, quarantineBucket: data.quarantineBucket,
+    report: { workflow, phoneHashPepper, mediaBucket: data.mediaBucket, quarantineBucket: data.quarantineBucket,
       origins: reportOrigins, whatsappNumber },
     // Dev has one city; coordinators have no custom:cities claim yet (see PR notes).
     staffDefaultCities: "patna",
