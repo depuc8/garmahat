@@ -4,7 +4,7 @@ UV := uv run --locked --directory backend
 CDK := npm --prefix infra run --silent cdk --
 export AWS_REGION ?= ap-south-1
 
-.PHONY: dev lint test test-fast contracts synth diff deploy deploy-web smoke eval eval-beds seed seed-sim walkthrough-reset scenario smoke-ui
+.PHONY: dev lint test test-fast contracts synth diff deploy deploy-web smoke eval eval-beds seed seed-relocate seed-sim walkthrough-reset scenario smoke-ui
 
 dev:
 	@if podman container exists garmahat-ddb; then podman start garmahat-ddb; else \
@@ -44,6 +44,9 @@ deploy: infra/node_modules/.installed
 
 seed:
 	@$(UV) python ../tools/seed/patna.py
+
+seed-relocate:
+	@$(UV) python ../tools/seed/relocate.py
 
 seed-sim:
 	@$(UV) python ../tools/seed/sim_phones.py

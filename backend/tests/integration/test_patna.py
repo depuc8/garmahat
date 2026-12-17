@@ -1,5 +1,6 @@
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from re import fullmatch
 from subprocess import run
@@ -10,6 +11,7 @@ from uuid import uuid4
 
 import boto3
 import pytest
+from boto3.dynamodb.conditions import Key
 from botocore.client import BaseClient
 
 from garmahat.adapters.dynamo import CaseRepository
@@ -63,6 +65,34 @@ def table(ddb: BaseClient, monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
         yield table
     finally:
         table.delete()
+
+
+def test_relocate_moves_seeded_places_and_keeps_live_state(table: Any) -> None:
+    run(["make", "seed"], cwd=ROOT, check=True)
+    shelters = table.query(
+        IndexName="GSI2", KeyConditionExpression=Key("GSI2PK").eq("SHELTER#patna")
+    )["Items"]
+    first = shelters[0]
+    # An item seeded before the coordinates changed, whose beds changed since.
+    table.update_item(
+        Key={"PK": first["PK"], "SK": "META"},
+        UpdateExpression="SET #l = :old, geohash = :g, GSI2SK = :sk, freeBeds = :beds",
+        ExpressionAttributeNames={"#l": "location"},
+        ExpressionAttributeValues={
+            ":old": {"lat": Decimal("25.633"), "lng": Decimal("85.137")},
+            ":g": "old",
+            ":sk": f"z00-old#{first['id']}",
+            ":beds": 3,
+        },
+    )
+    run(["make", "seed-relocate"], cwd=ROOT, check=True)
+    after = table.get_item(Key={"PK": first["PK"], "SK": "META"}, ConsistentRead=True)["Item"]
+    assert after["location"] == first["location"]
+    assert (after["geohash"], after["GSI2SK"]) == (first["geohash"], first["GSI2SK"])
+    assert after["freeBeds"] == 3
+    assert table.scan(Select="COUNT", ConsistentRead=True)["Count"] == len(
+        table.scan(ConsistentRead=True)["Items"]
+    )
 
 
 def test_patna_seed_and_weather(table: Any) -> None:

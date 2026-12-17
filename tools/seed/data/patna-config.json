@@ -8,11 +8,11 @@
     {"zoneId": "z04-rupaspur", "name": "Rupaspur", "centroid": {"lat": 25.6, "lng": 85.071}, "polygon": {"type": "Polygon", "coordinates": [[[85.0535, 25.584], [85.0885, 25.584], [85.0885, 25.616], [85.0535, 25.616], [85.0535, 25.584]]]}},
     {"zoneId": "z05-patliputra", "name": "Patliputra", "centroid": {"lat": 25.628, "lng": 85.106}, "polygon": {"type": "Polygon", "coordinates": [[[85.0885, 25.612], [85.1235, 25.612], [85.1235, 25.644], [85.0885, 25.644], [85.0885, 25.612]]]}},
     {"zoneId": "z06-shastrinagar", "name": "Shastri Nagar", "centroid": {"lat": 25.592, "lng": 85.106}, "polygon": {"type": "Polygon", "coordinates": [[[85.0885, 25.576], [85.1235, 25.576], [85.1235, 25.608], [85.0885, 25.608], [85.0885, 25.576]]]}},
-    {"zoneId": "z07-golghar", "name": "Golghar", "centroid": {"lat": 25.628, "lng": 85.141}, "polygon": {"type": "Polygon", "coordinates": [[[85.1235, 25.612], [85.1585, 25.612], [85.1585, 25.644], [85.1235, 25.644], [85.1235, 25.612]]]}},
+    {"zoneId": "z07-golghar", "name": "Golghar", "centroid": {"lat": 25.6175, "lng": 85.1451}, "polygon": {"type": "Polygon", "coordinates": [[[85.1235, 25.612], [85.1585, 25.612], [85.1585, 25.644], [85.1235, 25.644], [85.1235, 25.612]]]}},
     {"zoneId": "z08-junction", "name": "Patna Junction", "centroid": {"lat": 25.594, "lng": 85.141}, "polygon": {"type": "Polygon", "coordinates": [[[85.1235, 25.578], [85.1585, 25.578], [85.1585, 25.61], [85.1235, 25.61], [85.1235, 25.578]]]}},
-    {"zoneId": "z09-bankipore", "name": "Bankipore", "centroid": {"lat": 25.623, "lng": 85.176}, "polygon": {"type": "Polygon", "coordinates": [[[85.1585, 25.607], [85.1935, 25.607], [85.1935, 25.639], [85.1585, 25.639], [85.1585, 25.607]]]}},
+    {"zoneId": "z09-bankipore", "name": "Bankipore", "centroid": {"lat": 25.615, "lng": 85.165}, "polygon": {"type": "Polygon", "coordinates": [[[85.1585, 25.607], [85.1935, 25.607], [85.1935, 25.639], [85.1585, 25.639], [85.1585, 25.607]]]}},
     {"zoneId": "z10-rajendra", "name": "Rajendra Nagar", "centroid": {"lat": 25.589, "lng": 85.176}, "polygon": {"type": "Polygon", "coordinates": [[[85.1585, 25.573], [85.1935, 25.573], [85.1935, 25.605], [85.1585, 25.605], [85.1585, 25.573]]]}},
-    {"zoneId": "z11-patnacity", "name": "Patna City", "centroid": {"lat": 25.619, "lng": 85.211}, "polygon": {"type": "Polygon", "coordinates": [[[85.1935, 25.603], [85.2285, 25.603], [85.2285, 25.635], [85.1935, 25.635], [85.1935, 25.603]]]}},
+    {"zoneId": "z11-patnacity", "name": "Patna City", "centroid": {"lat": 25.6075, "lng": 85.21}, "polygon": {"type": "Polygon", "coordinates": [[[85.1935, 25.603], [85.2285, 25.603], [85.2285, 25.635], [85.1935, 25.635], [85.1935, 25.603]]]}},
     {"zoneId": "z12-bairiya", "name": "Bairiya", "centroid": {"lat": 25.584, "lng": 85.211}, "polygon": {"type": "Polygon", "coordinates": [[[85.1935, 25.568], [85.2285, 25.568], [85.2285, 25.6], [85.1935, 25.6], [85.1935, 25.568]]]}}
   ]
 }
