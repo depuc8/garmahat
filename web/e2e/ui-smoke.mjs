@@ -68,6 +68,18 @@ try {
   await page.screenshot({ path: `${shots}/ui-dashboard.png`, fullPage: true });
   const errAlerts = await page.locator(".gm-error[role=alert]").count();
   console.log(`dashboard: case refs ${shortRefs} · "Not Authorized" ${notAuth} · "Sample data" ${sample} · error alerts ${errAlerts}`);
+  // Case detail (offers panel + trace panel), when a case is listed.
+  const caseLink = page.locator("a", { hasText: /GM-\d{4}/ }).first();
+  if (await caseLink.count()) {
+    await caseLink.click();
+    await page.getByText(/Offers|Timeline/).first().waitFor({ timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(2000);
+    const detail = (await page.locator("body").innerText()).replace(/\s+/g, " ");
+    await page.screenshot({ path: `${shots}/ui-case.png`, fullPage: true });
+    console.log(`case detail: race caption ${/Race: /.test(detail)} · trace panel ${/Case trace/.test(detail)} · "Not Authorized" ${(detail.match(/Not Authorized/gi) ?? []).length}`);
+    await page.goto(`${url}/`);
+    await page.getByText(/GM-\d{4}/).first().waitFor({ timeout: 20000 }).catch(() => {});
+  }
   ok = settled && audioOk && uploadErr === "none" && unsupported === 0 && notAuth === 0 && errAlerts === 0 && sample === 0 && shortRefs > 0;
   // Volunteer link: issue one for Priya through the dashboard UI, open it in a fresh context (never printed).
   await page.getByRole("button", { name: "Issue link for Priya" }).click();
