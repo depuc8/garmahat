@@ -1,0 +1,40 @@
+[project]
+name = "garmahat"
+version = "0.1.0"
+requires-python = "==3.13.*"
+dependencies = ["pydantic>=2,<3"]
+
+[build-system]
+requires = ["uv_build>=0.9,<1"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+
+[tool.uv.workspace]
+members = []
+
+[dependency-groups]
+dev = [
+    "boto3",
+    "botocore",
+    "datamodel-code-generator",
+    "graphql-core",
+    "jsonschema",
+    "referencing",
+    "rfc3339-validator",
+    "pytest",
+    "ruff",
+]
+
+[tool.ruff]
+extend-exclude = ["garmahat/contracts"]
+line-length = 100
+
+[tool.ruff.lint]
+extend-select = ["I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["ddb: requires DynamoDB Local"]
+addopts = "--strict-markers"
