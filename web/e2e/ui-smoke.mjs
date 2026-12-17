@@ -22,7 +22,7 @@ const consoleErrors = [];
 page.on("console", (m) => { if (m.type() === "error") consoleErrors.push(m.text().slice(0, 200)); });
 let ok = false;
 try {
-  await page.goto(`${url}/sim`);
+  await page.goto(`${url}/sim?test=1`);
   await page.getByLabel("Username").fill("test-bot");
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();

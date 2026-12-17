@@ -26,6 +26,17 @@ describe("simulator in mock mode", () => {
     );
   });
 
+  it("hides zz-* test phones unless ?test=1", async () => {
+    const c = client();
+    const real = await c.simPhones();
+    c.simPhones = async () => [...real, { id: "zz-ui", label: "UI smoke", role: "reporter", number: "+91 00000 00098", language: "en" }];
+    render(<MemoryRouter><SimPage client={c} /></MemoryRouter>);
+    await waitFor(() => expect(screen.getAllByRole("region", { name: /Simulated phone:/ })).toHaveLength(real.length));
+    cleanup();
+    render(<MemoryRouter initialEntries={["/sim?test=1"]}><SimPage client={c} /></MemoryRouter>);
+    expect(await screen.findByRole("region", { name: "Simulated phone: UI smoke" })).toBeInTheDocument();
+  });
+
   it("sends a text optimistically and shows the server echo once", async () => {
     render(<MemoryRouter><SimPage client={client()} /></MemoryRouter>);
     const riya = await screen.findByRole("region", { name: "Simulated phone: Riya" });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { PhoneSim, SimBanner, clearMedia, type SimClient, type SimPhone } from "@garmahat/shared";
 import { liveConfig, simClient as defaultClient } from "../client";
 import { clearAll } from "../mocks/store";
@@ -16,7 +16,9 @@ function usePhones(client: SimClient) {
 export function SimPage({ client = defaultClient }: { client?: SimClient }) {
   const { phones, error } = usePhones(client);
   const [epoch, setEpoch] = useState(0);
-  const shown = phones ?? [];
+  // Test phones (zz-*) stay out of the walkthrough grid; /sim?test=1 shows them for smoke tests.
+  const [params] = useSearchParams();
+  const shown = (phones ?? []).filter((p) => params.get("test") === "1" || !p.id.startsWith("zz-"));
   return (
     <>
       <SimBanner />
