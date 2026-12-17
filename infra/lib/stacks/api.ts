@@ -106,6 +106,7 @@ export class ApiStack extends Stack {
     attachDashboardResolvers(this, api, tableSource, local);
     attachVolunteerResolvers(this, api, {
       table: props.table, dataKey: props.dataKey,
+      workflow: props.report.workflow,
       issueLink: api.addLambdaDataSource("IssueLink", volunteers.issueLinkFunction),
     });
     const publisher = gmFunction(this, "RealtimePublisher", {

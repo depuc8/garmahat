@@ -154,3 +154,24 @@ test("input validation rejects bad points and bags", () => {
   expect(vol.bagMap([{ item: "", quantity: 1 }])).toBeNull();
   expect(vol.bagMap([{ item: "blanket", quantity: 3 }])).toEqual({ blanket: 3 });
 });
+
+test("offer fields use the shared service and can invoke only the signal and messenger functions", () => {
+  const t = template();
+  const [fn] = Object.values(t.findResources("AWS::Lambda::Function", {
+    Properties: { Handler: "garmahat.handlers.volunteer.handler" },
+  }));
+  const env = fn.Properties.Environment.Variables;
+  const role = fn.Properties.Role["Fn::GetAtt"][0];
+  const statements = Object.values(t.findResources("AWS::IAM::Policy", { Properties: { Roles: [{ Ref: role }] } }))
+    .flatMap(p => p.Properties.PolicyDocument.Statement);
+  expect(statements.filter(s => s.Action === "lambda:InvokeFunction").map(s => s.Resource))
+    .toEqual([env.MESSENGER_ARN, env.CASE_SIGNAL_ARN]);
+  expect(text(statements)).not.toContain("states:");
+  expect(text(statements)).toContain("/index/GSI4");
+  for (const field of ["respondToOffer", "markReached", "pendingOffers", "activeCase"]) {
+    t.hasResourceProperties("AWS::AppSync::Resolver", {
+      FieldName: field, TypeName: ["respondToOffer", "markReached"].includes(field) ? "Mutation" : "VolunteerSelf",
+      DataSourceName: Match.anyValue(),
+    });
+  }
+});
