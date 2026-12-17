@@ -17,9 +17,11 @@ enum EntityKind { VOLUNTEER SHELTER COLLECTION_POINT HOTSPOT SURGE }
 enum PositionSource { WHATSAPP_PIN MAP_PIN GPS TEST_PIN }
 enum VolunteerChannel { WHATSAPP WEB BOTH }
 
-type GeoPoint { lat: Float! lng: Float! }
-type Need { item: String! quantity: Int! }
-type ItemQty { item: String! quantity: Int! }
+# Types volunteers read (volunteer pool is an additional auth mode) must name user pools explicitly;
+# without a directive a type only allows the default (staff) mode.
+type GeoPoint @aws_cognito_user_pools { lat: Float! lng: Float! }
+type Need @aws_cognito_user_pools { item: String! quantity: Int! }
+type ItemQty @aws_cognito_user_pools { item: String! quantity: Int! }
 
 type ScoreBreakdown {
   vulnerability: Int!
@@ -150,7 +152,7 @@ type CaseSummary {
   flags: [String!]!
 }
 
-type Volunteer {
+type Volunteer @aws_cognito_user_pools {
   id: ID!
   name: String!
   zones: [String!]!
@@ -171,7 +173,7 @@ type Volunteer {
   assignmentsTonight: Int!
 }
 
-type Shelter {
+type Shelter @aws_cognito_user_pools {
   id: ID!
   name: String!
   type: ShelterType!
@@ -242,7 +244,7 @@ type CaseTrace {
   triageRecord: AWSJSON
   transcriptUrl: String
 }
-type SystemStatus {
+type SystemStatus @aws_cognito_user_pools {
   timerScale: Float!
   testingMode: Boolean!
   whatsappChannel: String!
@@ -251,7 +253,7 @@ type SystemStatus {
 }
 type VolunteerLink { volunteerId: ID! url: String! expiresAt: AWSDateTime! }
 
-type VolunteerOfferView {
+type VolunteerOfferView @aws_cognito_user_pools {
   offerId: ID!
   caseRef: String!
   level: UrgencyLevel!
@@ -263,7 +265,7 @@ type VolunteerOfferView {
   expiresAt: AWSDateTime!
   drill: Boolean!
 }
-type VolunteerCaseView {
+type VolunteerCaseView @aws_cognito_user_pools {
   caseId: ID!
   caseRef: String!
   state: CaseState!
@@ -274,9 +276,9 @@ type VolunteerCaseView {
   directionsUrl: String!
   recommendedShelter: Shelter
 }
-type Pickup { id: ID! collectionPointId: ID! requested: [ItemQty!]! collected: [ItemQty!] state: String! expiresAt: AWSDateTime! }
-type VolunteerSelf { volunteer: Volunteer! activeCase: VolunteerCaseView pendingOffers: [VolunteerOfferView!]! activePickup: Pickup }
-type OfferResponseResult { outcome: String! message: String! }
+type Pickup @aws_cognito_user_pools { id: ID! collectionPointId: ID! requested: [ItemQty!]! collected: [ItemQty!] state: String! expiresAt: AWSDateTime! }
+type VolunteerSelf @aws_cognito_user_pools { volunteer: Volunteer! activeCase: VolunteerCaseView pendingOffers: [VolunteerOfferView!]! activePickup: Pickup }
+type OfferResponseResult @aws_cognito_user_pools { outcome: String! message: String! }
 
 type CaseChange @aws_cognito_user_pools @aws_iam {
   cityId: ID! mode: Mode! caseId: ID! version: Int! removed: Boolean! summary: AWSJSON!
