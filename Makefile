@@ -46,5 +46,8 @@ seed-sim:
 smoke:
 	@$(UV) python ../tools/smoke/smoke.py
 
-deploy-web eval seed walkthrough-reset scenario:
+eval seed walkthrough-reset scenario:
 	@echo "$@ not implemented yet (Txx)"
+
+deploy-web:
+	@tools/ops/deploy-web.sh
