@@ -13,4 +13,6 @@ export * from "./components/MapView";
 export * from "./components/LocationPicker";
 export * from "./components/Composer";
 export * from "./components/PhoneSim";
+export * from "./components/DemoBanner";
+export * from "./i18n";
 export * from "./dashboard";
