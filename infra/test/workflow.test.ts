@@ -1,6 +1,7 @@
 import { Template } from "aws-cdk-lib/assertions";
 import { expect, test } from "vitest";
 import { createApp } from "../bin/garmahat";
+import { dev } from "../config/dev";
 
 test("case machine, callback timeout, and per-function workflow permissions", () => {
   const assembly = createApp().synth();
@@ -53,6 +54,11 @@ test("case machine, callback timeout, and per-function workflow permissions", ()
     }]);
   }
   const worker = grants(core, "garmahat.handlers.workflow.handler");
+  expect(worker.filter(g => g.action.startsWith("geo-routes:"))).toEqual([]);
+  core.hasResourceProperties("AWS::Lambda::Function", {
+    Handler: "garmahat.handlers.workflow.handler",
+    Environment: { Variables: { ROUTING: JSON.stringify(dev.routing) } },
+  });
   expect(worker.filter(g => g.action.startsWith("states:"))).toEqual([]);
   for (const [stack, handler] of [["Api", "report_api"], ["Channels", "wa_inbound"]]) {
     const template = Template.fromJSON(assembly.getStackByName(stack).template);
@@ -62,5 +68,22 @@ test("case machine, callback timeout, and per-function workflow permissions", ()
     const [invoke] = intake.filter(g => g.action === "lambda:InvokeFunction");
     expect(invoke.resource["Fn::ImportValue"]).toContain(signalId);
     for (const grant of states) expect(grant.resource["Fn::ImportValue"]).toContain(id);
+  }
+}, 60000);
+
+test("Location routing grants only the regional default provider", () => {
+  const { matrix } = dev.routing;
+  try {
+    Object.assign(dev.routing, { matrix: "location" });
+    const core = Template.fromJSON(createApp().synth().getStackByName("Core").template);
+    const grants = Object.values(core.findResources("AWS::IAM::Policy"))
+      .flatMap(policy => policy.Properties.PolicyDocument.Statement)
+      .filter(s => JSON.stringify(s.Action).includes("geo-routes:"));
+    expect(grants).toEqual([{
+      Action: "geo-routes:CalculateRouteMatrix", Effect: "Allow",
+      Resource: "arn:aws:geo-routes:ap-south-1::provider/default",
+    }]);
+  } finally {
+    Object.assign(dev.routing, { matrix });
   }
 }, 60000);
