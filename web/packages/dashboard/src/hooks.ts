@@ -29,10 +29,15 @@ export const POLL_MS = 10_000;
 export function useSystemStatus(): Async<SystemStatus> {
   const [state, setState] = useState<Async<SystemStatus>>({ data: null, error: null });
   useEffect(() => {
-    const load = () => dashClient.systemStatus(CITY).then((data) => setState({ data, error: null }), (e: unknown) => setState((s) => ({ data: s.data, error: String(e) })));
+    // The first call can run before sign-in finishes ("No federated jwt"): retry after 3 s while it fails, else every 60 s.
+    let t: ReturnType<typeof setTimeout> | undefined;
+    let alive = true;
+    const load = () => dashClient.systemStatus(CITY).then(
+      (data) => { if (!alive) return; setState({ data, error: null }); t = setTimeout(load, 60_000); },
+      (e: unknown) => { if (!alive) return; setState((s) => ({ data: s.data, error: String(e) })); t = setTimeout(load, 3_000); },
+    );
     void load();
-    const t = setInterval(() => void load(), 60_000);
-    return () => clearInterval(t);
+    return () => { alive = false; clearTimeout(t); };
   }, []);
   return state;
 }

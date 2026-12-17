@@ -33,13 +33,14 @@ try {
   const marker = `ui smoke ${Date.now()}`;
   await phone.getByRole("textbox", { name: "Message", exact: true }).fill(`new report: ${marker}`);
   await phone.getByRole("button", { name: "Send", exact: true }).click();
+  // Intake groups a reporter's messages for 10 min after the latest one, so record every send.
+  writeFileSync(stamp, String(Date.now()));
   await chat.getByText(marker).waitFor({ timeout: 10000 });
   if (expectAck) await page.waitForFunction(
     ([sel, n]) => [...document.querySelectorAll(sel)].filter((e) => e.textContent?.includes("Thank you.")).length > n,
     ['[aria-label="Chat with UI smoke"] p', before], { timeout: 15000 });
   const unsupported = await page.getByText("Unsupported message").count();
   const failed = await page.getByText("Not sent").count();
-  if (expectAck) writeFileSync(stamp, String(Date.now()));
   console.log(`ack bubble: ${expectAck ? "yes" : "not expected (grouped within 10 min)"} · unsupported bubbles: ${unsupported} · not-sent bubbles in view: ${failed}`);
   await page.screenshot({ path: `${shots}/ui-smoke.png`, fullPage: true });
   // Dashboard: live data, signed in as a coordinator; no auth errors, no sample-data chip.
