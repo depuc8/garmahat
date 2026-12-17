@@ -11,8 +11,8 @@ export function App() {
       <Route element={<Layout />}>
         <Route index element={<RequireStaff><OperationsPage /></RequireStaff>} />
         <Route path="/cases/:id" element={<RequireStaff><CaseDetailPage /></RequireStaff>} />
-        <Route path="/sim" element={<RequireStaff><SimPage /></RequireStaff>} />
       </Route>
+      <Route path="/sim" element={<RequireStaff>{(s) => <SimPage session={s} />}</RequireStaff>} />
       <Route path="/sim/phone/:id" element={<RequireStaff><SimPhonePage /></RequireStaff>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

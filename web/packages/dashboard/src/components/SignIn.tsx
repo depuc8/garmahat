@@ -3,7 +3,9 @@ import { currentStaffUser, staffSetNewPassword, staffSignIn, staffSignOut } from
 import { liveConfig } from "../client";
 
 /** Staff sign-in (Cognito) in live mode; transparent in mock mode. */
-export function RequireStaff({ children }: { children: ReactNode }) {
+export interface StaffSession { user: string; signOut: () => void }
+
+export function RequireStaff({ children }: { children: ReactNode | ((s: StaffSession) => ReactNode) }) {
   const [user, setUser] = useState<string | null | undefined>(liveConfig ? undefined : "mock");
   useEffect(() => {
     if (liveConfig) void currentStaffUser().then(setUser);
@@ -11,13 +13,15 @@ export function RequireStaff({ children }: { children: ReactNode }) {
   if (!liveConfig || user) {
     return (
       <>
-        {liveConfig && (
+        {typeof children !== "function" && liveConfig && (
           <div className="gm-toolbar">
             <span className="gm-meta">Signed in as {user}</span>
             <button type="button" className="gm-btn" onClick={() => void staffSignOut().then(() => setUser(null))}>Sign out</button>
           </div>
         )}
-        {children}
+        {typeof children === "function"
+          ? children({ user: user ?? "mock", signOut: () => void staffSignOut().then(() => setUser(null)) })
+          : children}
       </>
     );
   }

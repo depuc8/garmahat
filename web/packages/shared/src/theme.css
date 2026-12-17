@@ -15,7 +15,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .gm-page { padding: 16px; }
 .gm-toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
 .gm-toolbar h1 { font-size: 18px; margin: 0; flex: 1; }
-.gm-grid { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
+.gm-grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
+@media (min-width: 640px) { .gm-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1280px) { .gm-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); } }
+.gm-grid .gm-phone:not(.gm-phone-full) { width: 100%; }
+.gm-simhead { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--border, #333); }
+.gm-simhead .gm-spacer { flex: 1; }
+.gm-simhead a { color: var(--accent); }
 
 .gm-phone { width: 320px; height: 600px; display: flex; flex-direction: column; background: var(--panel);
   border: 6px solid #0a0c10; outline: 1px solid var(--line); border-radius: 28px; overflow: hidden; position: relative; }

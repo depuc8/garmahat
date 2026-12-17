@@ -31,7 +31,7 @@ export function Layout() {
         <strong className="gm-brand">Garmahat</strong>
         <nav aria-label="Main">
           <NavLink to="/" end>Operations</NavLink>
-          <NavLink to="/sim">Phone simulator</NavLink>
+          <a href="/sim" target="_blank" rel="noopener">Phone simulator ↗</a>
         </nav>
         <StatusChips status={status.data} />
         {dashMocked && <span className="gm-chip gm-chip-warn" role="note">Sample data: live dashboard API not deployed yet</span>}

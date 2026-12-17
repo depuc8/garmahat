@@ -1,0 +1,18 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { Layout } from "./Layout";
+
+afterEach(cleanup);
+
+describe("dashboard nav", () => {
+  it("opens the phone simulator in a new tab", () => {
+    render(<MemoryRouter><Layout /></MemoryRouter>);
+    const link = screen.getByRole("link", { name: /Phone simulator/ });
+    expect(link).toHaveAttribute("href", "/sim");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", expect.stringContaining("noopener"));
+  });
+});

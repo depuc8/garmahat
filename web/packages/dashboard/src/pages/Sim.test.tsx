@@ -61,3 +61,16 @@ describe("simulator in mock mode", () => {
     expect(puts).toHaveLength(1);
   });
 });
+
+describe("standalone simulator page", () => {
+  it("has no dashboard nav, shows banner and an Open dashboard link in a new tab", async () => {
+    render(<MemoryRouter><SimPage client={client()} /></MemoryRouter>);
+    await screen.findByRole("region", { name: "Simulated phone: Riya" });
+    expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
+    expect(screen.getByRole("note")).toHaveTextContent("Simulated phones. Messages enter the same AWS pipeline");
+    const link = screen.getByRole("link", { name: /Open dashboard/ });
+    expect(link).toHaveAttribute("href", "/");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", expect.stringContaining("noopener"));
+  });
+});
