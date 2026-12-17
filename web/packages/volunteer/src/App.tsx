@@ -85,6 +85,7 @@ function Signed({ client, subscribe, demoOffer }: Pick<AppProps, "client" | "sub
   return (
     <main className="vol-page">
       <h1>{t("app.title")}</h1>
+      <p className="gm-meta">{t("app.signedInAs", { name: volunteer.name })}</p>
       {v.error && <p className="gm-error" role="alert">{t("common.error", { message: v.error })}</p>}
 
       <section className="vol-card" aria-labelledby="duty-h">

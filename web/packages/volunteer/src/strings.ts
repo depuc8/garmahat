@@ -2,6 +2,7 @@ import { createT, pickLocale, type Messages } from "@garmahat/shared";
 
 const en = {
   "app.title": "Garmahat volunteer",
+  "app.signedInAs": "Signed in as {name}",
   "demo.banner": "Demo build · mock data. No real people are contacted (Simulated phone, AI: stub).",
   "signin.title": "Sign in",
   "signin.checking": "Checking your link…",
