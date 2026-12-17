@@ -26,8 +26,9 @@ def define(event: dict) -> None:
 def create(event: dict) -> None:
     # The token already exists (issued by a coordinator); nothing is sent or revealed here.
     response = event["response"]
-    response["publicChallengeParameters"] = {}
-    response["privateChallengeParameters"] = {}
+    # Cognito rejects the attempt ("Incorrect username or password") when these maps are empty.
+    response["publicChallengeParameters"] = {"kind": "volunteer_link"}
+    response["privateChallengeParameters"] = {"kind": "volunteer_link"}
     response["challengeMetadata"] = "VOLUNTEER_LINK"
 
 
