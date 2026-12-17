@@ -51,11 +51,15 @@ export class ChannelsInbound extends Construct {
     }));
     props.phoneHashPepper.grantRead(fn);
     fn.addToRolePolicy(new iam.PolicyStatement({
-      actions: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"],
+      actions: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:ConditionCheckItem"],
       resources: [props.table.tableArn],
     }));
     fn.addToRolePolicy(new iam.PolicyStatement({
-      actions: ["kms:Decrypt"], resources: [props.dataKey.keyArn],
+      actions: ["dynamodb:Query"],
+      resources: [props.table.tableArn, ...[1, 2, 3, 4].map((n) => `${props.table.tableArn}/index/GSI${n}`)],
+    }));
+    fn.addToRolePolicy(new iam.PolicyStatement({
+      actions: ["kms:GenerateDataKey", "kms:Decrypt"], resources: [props.dataKey.keyArn],
       conditions: { StringEquals: { "kms:ViaService": `dynamodb.${stack.region}.${stack.urlSuffix}` } },
     }));
   }
