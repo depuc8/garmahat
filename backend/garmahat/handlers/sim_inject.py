@@ -86,7 +86,11 @@ def inject(data: dict, table: Any, sns: BaseClient, topic: str) -> dict:
             UpdateExpression="SET published = :yes",
             ExpressionAttributeValues={":id": str(uid), ":yes": True},
         )
-    return {k: item[k] for k in ("phoneId", "id", "direction", "kind", "payload", "at")}
+    result = {k: item[k] for k in ("phoneId", "id", "direction", "kind", "at")}
+    # AWSJSON: hand AppSync an object, or it encodes the stored JSON string a second time.
+    stored = item["payload"]
+    result["payload"] = json.loads(stored) if isinstance(stored, str) else stored
+    return result
 
 
 def handler(event: dict, context: object) -> dict:

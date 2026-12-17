@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { cpSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { DockerImage, aws_lambda as lambda, aws_logs as logs } from "aws-cdk-lib";
+import { DockerImage, aws_lambda as lambda, aws_logs as logs, Duration } from "aws-cdk-lib";
 import { Construct } from "constructs";
 import { dev } from "../../config/dev";
 
@@ -28,8 +28,9 @@ export function gmFunction(scope: Construct, id: string, props: GmFunctionProps)
   return new lambda.Function(scope, id, {
     handler: props.handler,
     environment: props.environment,
-    memorySize: props.memorySize,
-    timeout: props.timeout,
+    // Lambda defaults (3 s, 128 MB) are too tight for a cold start plus KMS and SNS calls.
+    memorySize: props.memorySize ?? 512,
+    timeout: props.timeout ?? Duration.seconds(15),
     runtime: lambda.Runtime.PYTHON_3_13,
     architecture: { x86_64: lambda.Architecture.X86_64 }[dev.lambda.architecture],
     tracing: lambda.Tracing.ACTIVE,

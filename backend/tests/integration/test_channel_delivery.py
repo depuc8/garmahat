@@ -95,6 +95,8 @@ def test_inject_retry(table: Any) -> None:
         sim_inject.inject(data, table, sns, "topic")
     result = sim_inject.inject(data, table, sns, "topic")
     assert sim_inject.inject(data, table, sns, "topic") == result
+    # AppSync AWSJSON: an object, never a pre-encoded string (it would be encoded twice).
+    assert isinstance(result["payload"], dict)
     first, second = sns.publish.call_args_list
     assert first == second and json.loads(first.kwargs["Message"])["messageId"] == result["id"]
     [item] = [r for r in table.scan()["Items"] if r["SK"].startswith("MSG#")]

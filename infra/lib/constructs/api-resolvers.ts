@@ -29,7 +29,8 @@ export function response(ctx) {
       phoneId: ctx.args.phoneId,
       id: item.id ?? id,
       at: item.at ?? at,
-      payload: typeof item.payload === 'string' ? item.payload : JSON.stringify(item.payload),
+      // AWSJSON fields must be returned as objects; a string would be JSON-encoded twice.
+      payload: typeof item.payload === 'string' ? JSON.parse(item.payload) : item.payload,
     };
   });` : "return items.map((item) => ({ ...item, id: item.SK.slice(6) }));"}
 }
@@ -65,7 +66,7 @@ export function response(ctx) {
   const message = ctx.result;
   return {
     ...message,
-    payload: typeof message.payload === 'string' ? message.payload : JSON.stringify(message.payload),
+    payload: typeof message.payload === 'string' ? JSON.parse(message.payload) : message.payload,
   };
 }
 `),
