@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garmahat.example/schemas/outcome.schema.json",
+  "title": "Outcome",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["case_id", "dispatch_epoch", "volunteer_id", "codes", "recorded_at", "source"],
+  "properties": {
+    "case_id": { "type": "string" },
+    "dispatch_epoch": { "type": "integer", "minimum": 1 },
+    "volunteer_id": { "type": "string" },
+    "codes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "uniqueItems": true,
+      "items": { "enum": ["ITEMS_GIVEN", "TAKEN_TO_SHELTER", "DECLINED_HELP", "NOT_FOUND",
+                          "HANDED_TO_EMERGENCY", "ALREADY_HELPED"] }
+    },
+    "items_given": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["item", "quantity"],
+        "properties": { "item": { "type": "string" }, "quantity": { "type": "integer", "minimum": 1, "maximum": 50 } }
+      }
+    },
+    "shelter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["shelter_id", "people"],
+      "properties": { "shelter_id": { "type": "string" }, "people": { "type": "integer", "minimum": 1 } }
+    },
+    "note": { "type": "string", "maxLength": 280 },
+    "recorded_at": { "type": "string", "format": "date-time" },
+    "source": { "enum": ["whatsapp", "web", "coordinator"] }
+  },
+  "allOf": [
+    { "if": { "properties": { "codes": { "minItems": 2 } } },
+      "then": { "properties": { "codes": { "contains": { "const": "ITEMS_GIVEN" } } } } },
+    { "if": { "properties": { "codes": { "contains": { "const": "ITEMS_GIVEN" } } } },
+      "then": { "required": ["items_given"], "properties": { "items_given": { "minItems": 1 } } } },
+    { "if": { "properties": { "codes": { "contains": { "const": "TAKEN_TO_SHELTER" } } } },
+      "then": { "required": ["shelter"] } }
+  ],
+  "examples": [
+    {"case_id": "C1", "dispatch_epoch": 1, "volunteer_id": "V1", "codes": ["ITEMS_GIVEN"], "items_given":
+     [{"item": "blanket", "quantity": 1}], "recorded_at": "2026-12-17T12:00:00Z", "source": "web"}
+  ]
+}

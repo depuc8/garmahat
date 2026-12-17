@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garmahat.example/schemas/inbound-message.schema.json",
+  "title": "InboundMessage",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["channel", "channel_message_id", "received_at", "sender", "kind"],
+  "properties": {
+    "channel": { "enum": ["whatsapp", "web", "fake"] },
+    "channel_message_id": { "type": "string" },
+    "received_at": { "type": "string", "format": "date-time" },
+    "sent_at": { "type": ["string", "null"], "format": "date-time" },
+    "sender": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["phone_hash"],
+      "properties": {
+        "phone_hash": { "type": ["string", "null"], "description": "HMAC-SHA256 with a secret pepper; null for anonymous web reports" },
+        "phone_enc": { "type": ["string", "null"], "description": "KMS ciphertext, only on first contact" },
+        "web_session": { "type": ["string", "null"] }
+      }
+    },
+    "kind": { "enum": ["text", "audio", "image", "location", "button_reply", "list_reply", "unsupported"] },
+    "text": { "type": ["string", "null"], "maxLength": 4096 },
+    "location": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["lat", "lng", "source"],
+      "properties": {
+        "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+        "lng": { "type": "number", "minimum": -180, "maximum": 180 },
+        "accuracy_m": { "type": ["number", "null"] },
+        "name": { "type": ["string", "null"] },
+        "address": { "type": ["string", "null"] },
+        "source": { "enum": ["whatsapp_pin", "browser", "map_pin", "geocoded_landmark", "test_pin"],
+                    "description": "test_pin: a registered test number's `pin` command, geocoded by intake (C2-3)" }
+      }
+    },
+    "media": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["channel_media_id", "mime_type"],
+      "properties": {
+        "channel_media_id": { "type": "string" },
+        "mime_type": { "type": "string" },
+        "is_voice": { "type": "boolean" },
+        "s3_key": { "type": ["string", "null"] }
+      }
+    },
+    "interactive": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "maxLength": 256 },
+        "title": { "type": ["string", "null"] },
+        "context_message_id": { "type": ["string", "null"] }
+      }
+    },
+    "language_hint": {
+      "type": ["object", "null"],
+      "properties": {
+        "lang": { "type": "string" },
+        "script": { "enum": ["latn", "deva", "other", "none"] }
+      }
+    }
+  },
+  "examples": [
+    {"channel": "fake", "channel_message_id": "M1", "received_at": "2026-12-17T12:00:00Z", "sender":
+     {"phone_hash": "sim-1"}, "kind": "location", "location": {"lat": 25.6, "lng": 85.1, "source":
+     "test_pin"}}
+  ]
+}

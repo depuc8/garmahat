@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garmahat.example/schemas/offer.schema.json",
+  "title": "Offer",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["offer_id", "case_id", "short_ref", "city_id", "volunteer_id", "dispatch_epoch", "round",
+               "kind", "state", "rank", "ranking", "sent_at", "expires_at", "mode"],
+  "properties": {
+    "offer_id": { "type": "string", "description": "<caseId>.<epoch>.<round>.<volunteerId>" },
+    "case_id": { "type": "string" },
+    "short_ref": { "type": "string", "pattern": "^GM-[0-9]{4,}$" },
+    "city_id": { "type": "string" },
+    "volunteer_id": { "type": "string" },
+    "dispatch_epoch": { "type": "integer", "minimum": 1 },
+    "round": { "type": "integer", "minimum": 0, "description": "0 for a coordinator's manual assignment" },
+    "kind": { "enum": ["auto", "manual", "split_share"] },
+    "state": { "enum": ["PENDING", "ACCEPTED", "LOST_RACE", "PASSED", "EXPIRED", "WITHDRAWN"] },
+    "rank": { "type": "integer", "minimum": 0 },
+    "ranking": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["travel_time_s", "travel_mode", "time_source", "position_age_s", "stale_penalty_s",
+                   "effective_time_s", "stock_fit", "assignments_tonight"],
+      "properties": {
+        "travel_time_s": { "type": "integer", "minimum": 0 },
+        "distance_m": { "type": "integer", "minimum": 0 },
+        "travel_mode": { "enum": ["walking", "two_wheeler", "car"] },
+        "time_source": { "enum": ["route_matrix", "straight_line_fallback", "cache"] },
+        "position_age_s": { "type": "integer", "minimum": 0 },
+        "stale_penalty_s": { "type": "integer", "minimum": 0 },
+        "effective_time_s": { "type": "integer", "minimum": 0 },
+        "time_bucket": { "type": "integer", "minimum": 0 },
+        "stock_fit": { "type": "number", "minimum": 0, "maximum": 1 },
+        "items_covered": { "type": "array", "items": { "type": "string" } },
+        "assignments_tonight": { "type": "integer", "minimum": 0 },
+        "max_travel_s": { "type": "integer", "minimum": 0 },
+        "escalated": { "type": "boolean" },
+        "recent_pass_override": { "type": "boolean", "description": "True if DSP-11 skip was waived because nobody else was eligible" }
+      }
+    },
+    "sent_at": { "type": "string", "format": "date-time" },
+    "expires_at": { "type": "string", "format": "date-time" },
+    "responded_at": { "type": ["string", "null"], "format": "date-time" },
+    "pass_reason": { "enum": ["too_far", "no_stock", "busy", "other", null] },
+    "channel": { "enum": ["whatsapp", "whatsapp_template", "web"] },
+    "channel_message_id": { "type": ["string", "null"] },
+    "mode": { "enum": ["real", "drill"] },
+    "drill_id": { "type": ["string", "null"] }
+  },
+  "examples": [
+    {"offer_id": "C1.1.1.V1", "case_id": "C1", "short_ref": "GM-0001", "city_id": "patna", "volunteer_id":
+     "V1", "dispatch_epoch": 1, "round": 1, "kind": "auto", "state": "PENDING", "rank": 1, "ranking":
+     {"travel_time_s": 300, "travel_mode": "walking", "time_source": "cache", "position_age_s": 12,
+     "stale_penalty_s": 0, "effective_time_s": 300, "stock_fit": 1, "assignments_tonight": 0}, "sent_at":
+     "2026-12-17T12:00:00Z", "expires_at": "2026-12-17T12:02:00Z", "mode": "real"}
+  ]
+}

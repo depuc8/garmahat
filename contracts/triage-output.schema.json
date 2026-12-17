@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garmahat.example/schemas/triage-output.schema.json",
+  "title": "TriageOutput",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["report_language", "report_script", "summary_en", "summary_local", "people_count",
+               "people_count_confidence", "people", "responsive", "medical_red_flags", "needs",
+               "landmark_text", "missing_info", "follow_up_question", "confidence", "rationale"],
+  "properties": {
+    "report_language": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2})?$" },
+    "report_script": { "enum": ["latin", "devanagari", "other", "voice_only"] },
+    "summary_en": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "summary_local": { "type": "string", "minLength": 1, "maxLength": 240 },
+    "people_count": { "type": "integer", "minimum": 1, "maximum": 50 },
+    "people_count_confidence": { "enum": ["high", "medium", "low"] },
+    "people": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["age_group", "sex", "conditions"],
+        "properties": {
+          "age_group": { "enum": ["infant", "child", "adult", "elderly", "unknown"] },
+          "sex": { "enum": ["male", "female", "unknown"] },
+          "conditions": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "enum": ["no_blanket", "thin_clothing", "wet", "lying_on_ground",
+                                "no_overhead_cover", "sick", "injured", "disabled", "with_children"] }
+          }
+        }
+      }
+    },
+    "responsive": { "enum": ["yes", "no", "unknown"] },
+    "medical_red_flags": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "enum": ["unresponsive", "breathing_difficulty", "bleeding_or_injury", "seizure",
+                          "confused", "shivering_stopped", "child_alone"] }
+    },
+    "needs": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["item", "quantity"],
+        "properties": {
+          "item": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$",
+                    "description": "A configured item code, shelter_bed or medical_help; membership is checked against the city configuration" },
+          "quantity": { "type": "integer", "minimum": 1, "maximum": 50 }
+        }
+      }
+    },
+    "landmark_text": { "type": "string", "maxLength": 300 },
+    "missing_info": {
+      "type": "array",
+      "maxItems": 2,
+      "uniqueItems": true,
+      "items": { "enum": ["responsive", "people_count", "children_present"] }
+    },
+    "follow_up_question": { "type": ["string", "null"], "maxLength": 300 },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "rationale": { "type": "string", "maxLength": 500 },
+    "report_kind": { "enum": ["person_in_need", "not_a_report"], "default": "person_in_need",
+                     "description": "Addition to Appendix B: lets intake answer donation offers or questions without dispatching (§6.3)" }
+  },
+  "examples": [
+    {"report_language": "en", "report_script": "latin", "summary_en": "One person needs a blanket.",
+     "summary_local": "One person needs a blanket.", "people_count": 1, "people_count_confidence": "high",
+     "people": [{"age_group": "unknown", "sex": "unknown", "conditions": ["no_blanket"]}], "responsive":
+     "yes", "medical_red_flags": [], "needs": [{"item": "blanket", "quantity": 1}], "landmark_text": "",
+     "missing_info": [], "follow_up_question": null, "confidence": 0.9, "rationale": "Blanket requested."}
+  ]
+}

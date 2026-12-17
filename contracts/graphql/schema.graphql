@@ -1,0 +1,438 @@
+schema { query: Query mutation: Mutation subscription: Subscription }
+
+enum UrgencyLevel { CRITICAL HIGH MEDIUM LOW }
+enum CaseState { NEW NEEDS_INFO DISPATCHING ESCALATED ASSIGNED ON_SITE RESOLVED MERGED CANCELLED }
+enum OfferState { PENDING ACCEPTED LOST_RACE PASSED EXPIRED WITHDRAWN }
+enum OutcomeCode { ITEMS_GIVEN TAKEN_TO_SHELTER DECLINED_HELP NOT_FOUND HANDED_TO_EMERGENCY ALREADY_HELPED }
+enum CancelReason { REPORTER_CANCELLED FALSE_REPORT COORDINATOR_CLOSED }
+enum ShelterType { MEN WOMEN FAMILY MIXED SPECIAL }
+enum TravelMode { WALKING TWO_WHEELER CAR }
+enum VolunteerStatus { FREE BUSY STALE OFF_DUTY }
+enum PassReason { TOO_FAR NO_STOCK BUSY OTHER }
+enum Mode { REAL DRILL }
+enum StockReason { DONATION PICKUP DELIVERY TRANSFER ADJUSTMENT }
+enum DrillScenario { SIMULTANEOUS_ACCEPT NOBODY_RESPONDS SHELTER_FULL MEDICAL_RED_FLAG COLD_WAVE_SURGE }
+enum AlertKind { ESCALATION MEDICAL SOS DELIVERY_FAILED WATCHDOG_RELEASE REVIEW_NEEDED MERGE_REVIEW DECLINED_MATCH SYSTEM }
+enum EntityKind { VOLUNTEER SHELTER COLLECTION_POINT HOTSPOT SURGE }
+enum PositionSource { WHATSAPP_PIN MAP_PIN GPS TEST_PIN }
+enum VolunteerChannel { WHATSAPP WEB BOTH }
+
+type GeoPoint { lat: Float! lng: Float! }
+type Need { item: String! quantity: Int! }
+type ItemQty { item: String! quantity: Int! }
+
+type ScoreBreakdown {
+  vulnerability: Int!
+  cold: Int!
+  exposure: Int!
+  waiting: Int!
+  score: Int!
+  level: UrgencyLevel!
+  levelReason: String!
+  redFlags: [String!]!
+  apparentTemperatureC: Float
+  weatherObservedAt: AWSDateTime
+}
+
+type Person { ageGroup: String! sex: String! conditions: [String!]! }
+
+type Triage {
+  version: Int!
+  engine: String!
+  modelId: String
+  promptVersion: String!
+  summaryEn: String!
+  summaryLocal: String!
+  rationale: String
+  aiGeneratedFields: [String!]!
+  peopleCount: Int!
+  peopleCountConfidence: String!
+  people: [Person!]!
+  responsive: String!
+  medicalRedFlags: [String!]!
+  needs: [Need!]!
+  confidence: Float!
+  createdAt: AWSDateTime!
+  overriddenBy: String
+}
+
+type CaseLocation { point: GeoPoint address: String landmark: String zoneId: String source: String }
+
+type ReportSummary {
+  id: ID!
+  channel: String!
+  receivedAt: AWSDateTime!
+  transcriptMasked: String
+  voiceUrl: String
+  blurredImageUrl: String
+}
+
+type Offer {
+  id: ID!
+  volunteerId: ID!
+  volunteerName: String!
+  round: Int!
+  state: OfferState!
+  rank: Int!
+  travelTimeS: Int
+  timeSource: String
+  stockFit: Float
+  sentAt: AWSDateTime!
+  expiresAt: AWSDateTime!
+  respondedAt: AWSDateTime
+  passReason: PassReason
+  rankingReasons: AWSJSON!
+}
+
+type Assignment {
+  volunteerId: ID!
+  volunteerName: String!
+  claimedAt: AWSDateTime!
+  etaS: Int
+  reachedAt: AWSDateTime
+  releasedAt: AWSDateTime
+  releaseReason: String
+  recommendedShelterId: ID
+}
+
+type TimelineEvent {
+  at: AWSDateTime!
+  actor: String!
+  action: String!
+  fromState: CaseState
+  toState: CaseState
+  reason: String
+  details: AWSJSON
+}
+type TimelinePage { items: [TimelineEvent!]! nextToken: String }
+
+type Case {
+  id: ID!
+  shortRef: String!
+  cityId: ID!
+  mode: Mode!
+  state: CaseState!
+  urgencyScore: Int!
+  urgencyLevel: UrgencyLevel!
+  medicalFlag: Boolean!
+  location: CaseLocation
+  peopleSummary: String
+  needs: [Need!]!
+  triage: Triage
+  scoreBreakdown: ScoreBreakdown
+  reports: [ReportSummary!]!
+  offers: [Offer!]!
+  assignment: Assignment
+  outcomes: [OutcomeCode!]!
+  cancelReason: CancelReason
+  mergedInto: ID
+  parentCaseId: ID
+  flags: [String!]!
+  createdAt: AWSDateTime!
+  unassignedSince: AWSDateTime
+  closedAt: AWSDateTime
+  trace: CaseTrace
+  timeline(limit: Int, nextToken: String): TimelinePage!
+}
+
+type CaseSummary {
+  id: ID!
+  shortRef: String!
+  state: CaseState!
+  urgencyLevel: UrgencyLevel!
+  urgencyScore: Int!
+  medicalFlag: Boolean!
+  point: GeoPoint
+  peopleSummary: String
+  createdAt: AWSDateTime!
+  escalated: Boolean!
+  assignedVolunteerName: String
+  flags: [String!]!
+}
+
+type Volunteer {
+  id: ID!
+  name: String!
+  zones: [String!]!
+  travelMode: TravelMode!
+  languages: [String!]!
+  vettingStatus: String!
+  optIn: Boolean!
+  drillOptIn: Boolean!
+  active: Boolean!
+  onDuty: Boolean!
+  status: VolunteerStatus!
+  channel: VolunteerChannel!
+  position: GeoPoint
+  positionSource: PositionSource
+  positionAt: AWSDateTime
+  bag: [ItemQty!]!
+  activeCaseId: ID
+  assignmentsTonight: Int!
+}
+
+type Shelter {
+  id: ID!
+  name: String!
+  type: ShelterType!
+  point: GeoPoint!
+  capacity: Int!
+  freeBeds: Int
+  bedsUpdatedAt: AWSDateTime
+  fresh: Boolean!
+  openingHours: String
+  active: Boolean!
+}
+
+type CollectionPoint { id: ID! name: String! point: GeoPoint! hours: String stock: [ItemQty!]! reserved: [ItemQty!]! }
+type Hotspot { id: ID! point: GeoPoint! radiusM: Int! weight: Float! source: String! lastSeen: AWSDateTime }
+
+type CalloutStats { sent: Int! yes: Int! no: Int! later: Int! noAnswer: Int! }
+type StockMove { id: ID! fromId: ID! toId: ID! item: String! quantity: Int! reason: String! state: String! }
+type PatrolPlan { volunteerId: ID! startCollectionPointId: ID! stops: [GeoPoint!]! etaTotalS: Int }
+type SurgeStatus {
+  active: Boolean!
+  since: AWSDateTime
+  trigger: String
+  forecastMinC: Float
+  callout: CalloutStats
+  stockMoves: [StockMove!]!
+  patrolPlans: [PatrolPlan!]!
+}
+
+type MapSnapshot {
+  cases: [CaseSummary!]!
+  volunteers: [Volunteer!]!
+  shelters: [Shelter!]!
+  collectionPoints: [CollectionPoint!]!
+  hotspots: [Hotspot!]!
+  surge: SurgeStatus
+}
+
+type LedgerEntry { at: AWSDateTime! holderId: ID! item: String! quantity: Int! reason: StockReason! ref: String actor: String! balanceAfter: Int! }
+type LedgerPage { items: [LedgerEntry!]! nextToken: String }
+
+type NightSummary {
+  cityId: ID!
+  night: AWSDate!
+  reports: Int!
+  cases: Int!
+  peopleHelped: Int!
+  itemsGiven: [ItemQty!]!
+  shelterPlacements: Int!
+  medianAckS: Float
+  medianAcceptS: Float
+  medianOnSiteS: Float
+  escalations: Int!
+  unresolved: [CaseSummary!]!
+  generatedAt: AWSDateTime!
+}
+type HeatCell { geohash: String! count: Int! }
+type Trends { nights: [NightSummary!]! heatmap: [HeatCell!]! }
+
+type CityConfig { cityId: ID! version: Int! config: AWSJSON! updatedAt: AWSDateTime! updatedBy: String! }
+type MessageTemplate { name: String! language: String! category: String! status: String! updatedAt: AWSDateTime }
+type Drill { id: ID! cityId: ID! status: String! settings: AWSJSON! startedAt: AWSDateTime endedAt: AWSDateTime report: AWSJSON }
+type ReporterContact { caseId: ID! phone: AWSPhone! revealedAt: AWSDateTime! auditId: ID! }
+type CsvExport { url: String! expiresAt: AWSDateTime! }
+type CaseTrace {
+  executionArn: String
+  executionConsoleUrl: String
+  logsInsightsUrl: String!
+  triageRecord: AWSJSON
+  transcriptUrl: String
+}
+type SystemStatus {
+  timerScale: Float!
+  testingMode: Boolean!
+  whatsappChannel: String!
+  modelId: String!
+  weatherAgeMinutes: Int
+}
+type VolunteerLink { volunteerId: ID! url: String! expiresAt: AWSDateTime! }
+
+type VolunteerOfferView {
+  offerId: ID!
+  caseRef: String!
+  level: UrgencyLevel!
+  summary: String!
+  distanceM: Int
+  etaS: Int
+  landmark: String
+  needs: [Need!]!
+  expiresAt: AWSDateTime!
+  drill: Boolean!
+}
+type VolunteerCaseView {
+  caseId: ID!
+  caseRef: String!
+  state: CaseState!
+  point: GeoPoint!
+  landmark: String
+  summary: String!
+  needs: [Need!]!
+  directionsUrl: String!
+  recommendedShelter: Shelter
+}
+type Pickup { id: ID! collectionPointId: ID! requested: [ItemQty!]! collected: [ItemQty!] state: String! expiresAt: AWSDateTime! }
+type VolunteerSelf { volunteer: Volunteer! activeCase: VolunteerCaseView pendingOffers: [VolunteerOfferView!]! activePickup: Pickup }
+type OfferResponseResult { outcome: String! message: String! }
+
+type CaseChange @aws_cognito_user_pools @aws_iam {
+  cityId: ID! mode: Mode! caseId: ID! version: Int! removed: Boolean! summary: AWSJSON!
+}
+type EntityChange @aws_cognito_user_pools @aws_iam {
+  cityId: ID! mode: Mode! entity: EntityKind! id: ID! version: Int! data: AWSJSON!
+}
+type Alert @aws_cognito_user_pools @aws_iam {
+  cityId: ID! mode: Mode! id: ID! kind: AlertKind! caseId: ID message: String! at: AWSDateTime! sound: Boolean!
+}
+type VolunteerEvent @aws_cognito_user_pools @aws_iam {
+  volunteerId: ID! kind: String! data: AWSJSON! at: AWSDateTime!
+}
+
+input ItemQtyInput { item: String! quantity: Int! }
+input GeoPointInput { lat: Float! lng: Float! }
+input VolunteerInput {
+  id: ID
+  name: String!
+  phone: AWSPhone
+  channel: VolunteerChannel!
+  zones: [String!]!
+  travelMode: TravelMode!
+  languages: [String!]!
+  vettingStatus: String!
+  optIn: Boolean!
+  drillOptIn: Boolean!
+  active: Boolean!
+  expectedVersion: Int
+}
+input ShelterInput {
+  id: ID
+  cityId: ID!
+  name: String!
+  type: ShelterType!
+  point: GeoPointInput!
+  capacity: Int!
+  caretakerPhones: [AWSPhone!]!
+  openingHours: String!
+  active: Boolean!
+  expectedVersion: Int
+}
+input CollectionPointInput { id: ID cityId: ID! name: String! point: GeoPointInput! hours: String contact: String expectedVersion: Int }
+input HotspotInput { id: ID cityId: ID! point: GeoPointInput! radiusM: Int! weight: Float! }
+input DrillInput {
+  cityId: ID!
+  reports: Int!
+  durationMinutes: Int!
+  area: AWSJSON
+  urgencyMix: AWSJSON!
+  botVolunteers: Int!
+  botSpeedKmh: Float!
+  acceptProbability: Float!
+  simulatedTemperatureC: Float!
+  timerScale: Float
+  includeOptedInVolunteers: Boolean!
+}
+input CaseChangeInput { cityId: ID! mode: Mode! caseId: ID! version: Int! removed: Boolean! summary: AWSJSON! }
+input EntityChangeInput { cityId: ID! mode: Mode! entity: EntityKind! id: ID! version: Int! data: AWSJSON! }
+input AlertInput { cityId: ID! mode: Mode! id: ID! kind: AlertKind! caseId: ID message: String! at: AWSDateTime! sound: Boolean! }
+input VolunteerEventInput { volunteerId: ID! kind: String! data: AWSJSON! at: AWSDateTime! }
+
+type SimPhone { id: ID! label: String! role: String! number: String! language: String! }
+type SimMessage @aws_cognito_user_pools @aws_iam { phoneId: ID! id: ID! direction: String! kind: String! payload: AWSJSON! at: AWSDateTime! }
+input SimSendInput { phoneId: ID! kind: String! text: String location: GeoPointInput locationName: String mediaKey: String mimeType: String interactiveId: String interactiveTitle: String contextMessageId: String clientRequestId: ID! }
+input SimMessageInput { phoneId: ID! id: ID! direction: String! kind: String! payload: AWSJSON! at: AWSDateTime! }
+
+type Query {
+  simPhones: [SimPhone!]!
+  simThread(phoneId: ID!, limit: Int): [SimMessage!]!
+  openCases(cityId: ID!, mode: Mode!): [CaseSummary!]! @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  case(id: ID, shortRef: String): Case @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  mapSnapshot(cityId: ID!, mode: Mode!): MapSnapshot! @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  volunteers(cityId: ID!, onDutyOnly: Boolean): [Volunteer!]! @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  shelters(cityId: ID!): [Shelter!]! @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  collectionPoints(cityId: ID!): [CollectionPoint!]! @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  ledger(holderId: ID!, limit: Int, nextToken: String): LedgerPage! @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  surgeStatus(cityId: ID!): SurgeStatus @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  nightSummary(cityId: ID!, night: AWSDate!): NightSummary @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  trends(cityId: ID!, from: AWSDate!, to: AWSDate!): Trends! @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  cityConfig(cityId: ID!): CityConfig! @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  messageTemplates: [MessageTemplate!]! @aws_cognito_user_pools(cognito_groups: ["admin"])
+  drill(id: ID!): Drill @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  systemStatus(cityId: ID!): SystemStatus! @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin", "volunteer"])
+  me: VolunteerSelf! @aws_cognito_user_pools(cognito_groups: ["volunteer"])
+}
+
+type Mutation {
+  simSend(input: SimSendInput!): SimMessage
+  simUploadUrl(phoneId: ID!, kind: String!, contentType: String!): AWSJSON
+  publishSimMessage(input: SimMessageInput!): SimMessage @aws_iam
+  assignCase(caseId: ID!, volunteerId: ID!, reason: String!): Case @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  setUrgency(caseId: ID!, level: UrgencyLevel!, reason: String!): Case @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  overrideTriage(caseId: ID!, patch: AWSJSON!, reason: String!): Case @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  rerunTriage(caseId: ID!): Case @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  addCaseNote(caseId: ID!, note: String!): TimelineEvent @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  closeCase(caseId: ID!, reason: CancelReason!, note: String): Case @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  reopenCase(caseId: ID!, reason: String!): Case @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  decideMerge(caseId: ID!, intoCaseId: ID!, merge: Boolean!): Case @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  resolveReview(caseId: ID!, note: String!): Case @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+
+  upsertVolunteer(input: VolunteerInput!): Volunteer @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  upsertShelter(input: ShelterInput!): Shelter @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  upsertCollectionPoint(input: CollectionPointInput!): CollectionPoint @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  upsertHotspot(input: HotspotInput!): Hotspot @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  setShelterBeds(shelterId: ID!, freeBeds: Int!): Shelter @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  recordDonation(collectionPointId: ID!, items: [ItemQtyInput!]!, note: String): [LedgerEntry!]! @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  adjustStock(holderId: ID!, item: String!, delta: Int!, reason: String!): LedgerEntry @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  acceptStockMove(moveId: ID!): StockMove @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  exportCasesCsv(cityId: ID!, from: AWSDate!, to: AWSDate!): CsvExport! @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+
+  updateCityConfig(cityId: ID!, config: AWSJSON!, expectedVersion: Int!): CityConfig @aws_cognito_user_pools(cognito_groups: ["admin"])
+  setNumberBlocked(reporterRef: ID!, blocked: Boolean!, reason: String!): Boolean @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  revealReporterContact(caseId: ID!, reason: String!): ReporterContact @aws_cognito_user_pools(cognito_groups: ["admin"])
+  issueVolunteerLink(volunteerId: ID!): VolunteerLink @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  registerTestNumber(phone: AWSPhone!, label: String!, enabled: Boolean!): Boolean @aws_cognito_user_pools(cognito_groups: ["admin"])
+  requestBedCount(shelterId: ID!): Boolean @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+
+  declareSurge(cityId: ID!, reason: String!): SurgeStatus @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  endSurge(cityId: ID!, reason: String!): SurgeStatus @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  planPatrolsNow(cityId: ID!): SurgeStatus @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+
+  startDrill(input: DrillInput!): Drill @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  triggerScenario(drillId: ID!, scenario: DrillScenario!): Drill @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  stopDrill(drillId: ID!): Drill @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+
+  setDuty(onDuty: Boolean!, position: GeoPointInput, travelMode: TravelMode, bag: [ItemQtyInput!]): VolunteerSelf @aws_cognito_user_pools(cognito_groups: ["volunteer"])
+  updatePosition(position: GeoPointInput!, accuracyM: Float, source: PositionSource!): Boolean @aws_cognito_user_pools(cognito_groups: ["volunteer"])
+  respondToOffer(offerId: ID!, accept: Boolean!, passReason: PassReason, clientRequestId: ID!): OfferResponseResult @aws_cognito_user_pools(cognito_groups: ["volunteer"])
+  markReached(caseId: ID!): VolunteerCaseView @aws_cognito_user_pools(cognito_groups: ["volunteer"])
+  recordOutcome(caseId: ID!, codes: [OutcomeCode!]!, itemsGiven: [ItemQtyInput!], shelterId: ID, note: String): VolunteerCaseView @aws_cognito_user_pools(cognito_groups: ["volunteer"])
+  confirmArrival(caseId: ID!): Boolean @aws_cognito_user_pools(cognito_groups: ["volunteer"])
+  releaseCase(caseId: ID!, reason: String): Boolean @aws_cognito_user_pools(cognito_groups: ["volunteer"])
+  sendRelayMessage(caseId: ID!, text: String!): Boolean @aws_cognito_user_pools(cognito_groups: ["volunteer"])
+  sos(caseId: ID): Boolean @aws_cognito_user_pools(cognito_groups: ["volunteer"])
+  claimPickup(collectionPointId: ID!, items: [ItemQtyInput!]!): Pickup @aws_cognito_user_pools(cognito_groups: ["volunteer"])
+  confirmPickup(pickupId: ID!, collected: [ItemQtyInput!]!): Pickup @aws_cognito_user_pools(cognito_groups: ["volunteer"])
+
+  publishCaseChange(input: CaseChangeInput!): CaseChange @aws_iam
+  publishEntityChange(input: EntityChangeInput!): EntityChange @aws_iam
+  publishAlert(input: AlertInput!): Alert @aws_iam
+  publishVolunteerEvent(input: VolunteerEventInput!): VolunteerEvent @aws_iam
+}
+
+type Subscription {
+  onSimMessage(phoneId: ID): SimMessage @aws_subscribe(mutations: ["publishSimMessage"])
+  onCaseChange(cityId: ID!, mode: Mode!): CaseChange
+    @aws_subscribe(mutations: ["publishCaseChange"])
+    @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  onEntityChange(cityId: ID!, mode: Mode!): EntityChange
+    @aws_subscribe(mutations: ["publishEntityChange"])
+    @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  onAlert(cityId: ID!, mode: Mode!): Alert
+    @aws_subscribe(mutations: ["publishAlert"])
+    @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
+  onMyEvents(volunteerId: ID!): VolunteerEvent
+    @aws_subscribe(mutations: ["publishVolunteerEvent"])
+    @aws_cognito_user_pools(cognito_groups: ["volunteer"])
+}

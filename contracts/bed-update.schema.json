@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garmahat.example/schemas/bed-update.schema.json",
+  "title": "BedUpdate",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["shelter_id", "kind", "value", "source", "message_time", "recorded_at", "actor"],
+  "properties": {
+    "shelter_id": { "type": "string" },
+    "kind": { "enum": ["absolute", "arrival_decrement"] },
+    "value": { "type": "integer", "minimum": 0, "maximum": 2000,
+               "description": "Free beds (absolute) or number of arriving people (arrival_decrement)" },
+    "source": { "enum": ["text", "voice", "arrival", "coordinator"] },
+    "parsed_by": { "enum": ["rules", "agent", "human", "system"] },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "raw_ref": { "type": ["string", "null"], "description": "S3 key of the raw text or transcript (deleted after 30 days)" },
+    "message_time": { "type": "string", "format": "date-time",
+                      "description": "When the caretaker sent it; older messages never overwrite newer counts" },
+    "recorded_at": { "type": "string", "format": "date-time" },
+    "actor": {
+      "type": "object",
+      "required": ["type", "id"],
+      "properties": { "type": { "enum": ["caretaker", "volunteer", "coordinator", "system"] }, "id": { "type": "string" } }
+    },
+    "case_id": { "type": ["string", "null"] },
+    "resulting_free_beds": { "type": "integer", "minimum": 0 },
+    "capacity": { "type": "integer", "minimum": 0 },
+    "clamped": { "type": "boolean", "description": "An arrival found fewer free beds than people; the count was set to 0 and flagged" }
+  },
+  "examples": [
+    {"shelter_id": "S1", "kind": "absolute", "value": 10, "source": "text", "message_time":
+     "2026-12-17T12:00:00Z", "recorded_at": "2026-12-17T12:00:00Z", "actor": {"type": "caretaker", "id":
+     "A1"}}
+  ]
+}
