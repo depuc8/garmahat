@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garmahat.example/schemas/claim.schema.json",
+  "title": "Claim",
+  "oneOf": [ { "$ref": "#/$defs/request" }, { "$ref": "#/$defs/result" } ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "offer_id", "volunteer_id", "idempotency_key", "received_at", "actor", "channel"],
+      "properties": {
+        "type": { "const": "claim_request" },
+        "offer_id": { "type": "string" },
+        "volunteer_id": { "type": "string" },
+        "idempotency_key": { "type": "string", "description": "WhatsApp: hash(button id + context message id); web: client request ID" },
+        "received_at": { "type": "string", "format": "date-time" },
+        "channel": { "enum": ["whatsapp", "web", "dashboard"] },
+        "actor": {
+          "type": "object",
+          "required": ["type", "id"],
+          "properties": { "type": { "enum": ["volunteer", "coordinator"] }, "id": { "type": "string" } }
+        },
+        "manual_reason": { "type": ["string", "null"] }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "offer_id", "case_id", "outcome", "decided_at"],
+      "properties": {
+        "type": { "const": "claim_result" },
+        "offer_id": { "type": "string" },
+        "case_id": { "type": "string" },
+        "outcome": { "enum": ["WON", "ALREADY_WON", "LOST_RACE", "OFFER_EXPIRED", "OFFER_WITHDRAWN",
+                              "CASE_CLOSED", "AT_CAPACITY", "NOT_ON_DUTY"] },
+        "assignment": {
+          "type": ["object", "null"],
+          "properties": {
+            "dispatch_epoch": { "type": "integer" },
+            "claimed_at": { "type": "string", "format": "date-time" },
+            "eta_s": { "type": "integer" }
+          }
+        },
+        "winner_first_name": { "type": ["string", "null"] },
+        "message_key": { "type": "string", "description": "Catalogue key sent to the volunteer, e.g. volunteer.lost_race" },
+        "decided_at": { "type": "string", "format": "date-time" },
+        "attempts": { "type": "integer", "minimum": 1 }
+      }
+    }
+  },
+  "examples": [
+    {"type": "claim_request", "offer_id": "C1.1.1.V1", "volunteer_id": "V1", "idempotency_key":
+     "accept:1", "received_at": "2026-12-17T12:00:00Z", "actor": {"type": "volunteer", "id": "V1"},
+     "channel": "web"},
+    {"type": "claim_result", "offer_id": "C1.1.1.V1", "case_id": "C1", "outcome": "WON", "decided_at":
+     "2026-12-17T12:00:00Z"}
+  ]
+}

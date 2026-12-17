@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garmahat.example/schemas/triage-record.schema.json",
+  "title": "TriageRecord",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["case_id", "version", "created_at", "trigger", "engine", "model_id", "prompt_version",
+               "input_refs", "raw_output", "validation", "output", "score_breakdown"],
+  "properties": {
+    "case_id": { "type": "string" },
+    "version": { "type": "integer", "minimum": 1 },
+    "created_at": { "type": "string", "format": "date-time" },
+    "trigger": { "enum": ["initial", "follow_up_answer", "new_report", "merge", "volunteer_note",
+                          "location_update", "coordinator_rerun"] },
+    "engine": { "enum": ["agent", "agent_retry", "keyword_fallback", "stub"] },
+    "model_id": { "type": ["string", "null"], "description": "Inference profile ID; null for keyword fallback" },
+    "prompt_version": { "type": "string", "description": "e.g. triage/1.3.0+sha256:ab12cd34" },
+    "input_refs": {
+      "type": "object",
+      "required": ["report_ids"],
+      "properties": {
+        "report_ids": { "type": "array", "items": { "type": "string" } },
+        "transcript_refs": { "type": "array", "items": { "type": "string" } },
+        "image_refs": { "type": "array", "items": { "type": "string" } },
+        "weather_snapshot": { "type": "string" }
+      }
+    },
+    "raw_output": { "type": "string", "description": "Raw model output, or an S3 key when larger than 4 KB" },
+    "validation": {
+      "type": "object",
+      "required": ["valid", "attempts"],
+      "properties": {
+        "valid": { "type": "boolean" },
+        "attempts": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "errors": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "output": { "$ref": "https://garmahat.example/schemas/triage-output.schema.json" },
+    "score_breakdown": { "$ref": "https://garmahat.example/schemas/score-breakdown.schema.json" },
+    "latency_ms": { "type": "integer", "minimum": 0 },
+    "tokens": { "type": "object", "properties": { "input": { "type": "integer" }, "output": { "type": "integer" } } },
+    "overridden_by": {
+      "type": ["object", "null"],
+      "properties": {
+        "user_id": { "type": "string" },
+        "at": { "type": "string", "format": "date-time" },
+        "fields": { "type": "array", "items": { "type": "string" } },
+        "reason": { "type": "string" }
+      }
+    },
+    "ai_generated_fields": { "type": "array", "items": { "type": "string" },
+                             "description": "Fields the UI labels as AI-generated [PRV-12]" }
+  },
+  "examples": [
+    {"case_id": "C1", "version": 1, "created_at": "2026-12-17T12:00:00Z", "trigger": "initial", "engine":
+     "stub", "model_id": null, "prompt_version": "stub", "input_refs": {"report_ids": ["R1"]},
+     "raw_output": "stub", "validation": {"valid": true, "attempts": 1}, "output": {"report_language":
+     "en", "report_script": "latin", "summary_en": "One person needs a blanket.", "summary_local":
+     "One person needs a blanket.", "people_count": 1, "people_count_confidence": "high", "people":
+     [{"age_group": "unknown", "sex": "unknown", "conditions": ["no_blanket"]}], "responsive": "yes",
+     "medical_red_flags": [], "needs": [{"item": "blanket", "quantity": 1}], "landmark_text": "",
+     "missing_info": [], "follow_up_question": null, "confidence": 0.9, "rationale":
+     "Blanket requested."}, "score_breakdown": {"vulnerability": 30, "cold": 20, "exposure": 10,
+     "waiting": 3, "score": 63, "level": "HIGH", "inputs": {"apparent_temperature_c": 4,
+     "weather_observed_at": "2026-12-17T12:00:00Z"}}}
+  ]
+}

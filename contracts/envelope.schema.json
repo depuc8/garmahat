@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garmahat.example/schemas/envelope.schema.json",
+  "title": "EventEnvelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec_version", "event_id", "type", "occurred_at", "source", "mode", "city_id",
+               "correlation", "idempotency_key", "actor", "payload"],
+  "properties": {
+    "spec_version": { "const": "1.0" },
+    "event_id": { "type": "string", "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$", "description": "ULID" },
+    "type": { "type": "string", "pattern": "^[a-z_]+(\\.[a-z_]+)+$",
+              "examples": ["inbound.message", "inbound.status", "case.state_changed", "offer.responded", "timer.fired"] },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "source": { "type": "string", "examples": ["channel.whatsapp", "channel.web", "workflow.case", "job.rescore", "api.dashboard"] },
+    "mode": { "enum": ["real", "drill"] },
+    "drill_id": { "type": ["string", "null"] },
+    "city_id": { "type": ["string", "null"], "description": "Null until the first location is known" },
+    "correlation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "case_id": { "type": ["string", "null"] },
+        "report_id": { "type": ["string", "null"] },
+        "trace_id": { "type": ["string", "null"], "description": "X-Ray trace header" },
+        "causation_id": { "type": ["string", "null"], "description": "event_id that caused this event" }
+      }
+    },
+    "idempotency_key": { "type": "string", "minLength": 1, "maxLength": 300 },
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["reporter", "volunteer", "caretaker", "coordinator", "admin", "system", "bot"] },
+        "ref": { "type": ["string", "null"], "description": "Pseudonymous: phone hash, volunteer ID or Cognito sub. Never a phone number." }
+      }
+    },
+    "payload": { "type": "object" }
+  },
+  "allOf": [
+    { "if": { "properties": { "mode": { "const": "drill" } } },
+      "then": { "properties": { "drill_id": { "type": "string" } } } }
+  ],
+  "examples": [
+    {"spec_version": "1.0", "event_id": "01JFQ8Z6K3M9T5V7X2B4N6R8W0", "type": "case.created",
+     "occurred_at": "2026-12-17T12:00:00Z", "source": "channel.web", "mode": "real", "city_id": "patna",
+     "correlation": {"case_id": "C1"}, "idempotency_key": "create:C1", "actor": {"type": "system"},
+     "payload": {"case_id": "C1"}}
+  ]
+}
