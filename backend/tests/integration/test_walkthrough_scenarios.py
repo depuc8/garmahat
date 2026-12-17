@@ -99,9 +99,7 @@ def test_s2_prepares_race_and_sends_pin_then_text(
         ("riya", "text"),
     ]
     assert sent[0]["location"] == pin
-    assert (
-        sent[1]["text"] == "ek aadmi platform ke bahar thand mein kaanp raha hai, kambal nahi hai"
-    )
+    assert sent[1]["text"] == s2.TEXT
     assert "tap Accept on two phones at once" in capsys.readouterr().out
 
 
