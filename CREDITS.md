@@ -80,3 +80,4 @@ in the same pull request that adds it.
 | astral-sh/setup-uv | MIT | CI uv and Python setup |
 | Corepack | MIT | Enable pnpm for the optional web build |
 | pnpm | MIT | Install and build web workspace packages in CI |
+| qrcode (+ @types/qrcode) | MIT | Dashboard: QR code for a volunteer's one-time sign-in link |

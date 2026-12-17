@@ -56,3 +56,9 @@ a { color: var(--accent); }
 .gm-signin { display: grid; gap: 12px; max-width: 320px; margin: 48px auto; }
 .gm-signin label { display: grid; gap: 4px; }
 .gm-signin input { padding: 8px; border-radius: 6px; border: 1px solid var(--border, #444); background: inherit; color: inherit; }
+.gm-vol { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.gm-vol .gm-btn { margin-top: 0; }
+.gm-dialog-back { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: grid; place-items: center; z-index: 50; }
+.gm-dialog { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; width: min(420px, 92vw); display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.gm-dialog canvas { background: #fff; border-radius: 8px; padding: 8px; }
+.gm-dialog-url { width: 100%; font-size: 11px; word-break: break-all; user-select: all; color: var(--muted); }

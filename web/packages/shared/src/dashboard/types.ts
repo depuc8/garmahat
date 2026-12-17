@@ -102,3 +102,5 @@ export interface SystemStatus {
 /** Subscription payloads. `summary` is AWSJSON: a JSON string holding a CaseSummary. */
 export interface CaseChange { cityId: string; mode: Mode; caseId: string; version: number; removed: boolean; summary: string }
 export interface Alert { cityId: string; mode: Mode; id: string; kind: AlertKind; caseId: string | null; message: string; at: string; sound: boolean }
+
+export interface VolunteerLink { volunteerId: string; url: string; expiresAt: string }

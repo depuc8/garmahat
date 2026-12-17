@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DemoBanner } from "@garmahat/shared";
 import type { VolunteerAuth, Session } from "./auth";
-import { takeTokenFromUrl } from "./auth";
+import { takeLinkFromUrl } from "./auth";
 import type { VolunteerClient } from "./client";
 import { ActiveTask } from "./components/ActiveTask";
 import { Bag } from "./components/Bag";
@@ -24,14 +24,20 @@ type AuthState = { kind: "checking" } | { kind: "missing" } | { kind: "failed" }
 function SignIn({ auth, onDone }: { auth: VolunteerAuth; onDone: (s: Session) => void }) {
   const [state, setState] = useState<AuthState>({ kind: "checking" });
   const [manual, setManual] = useState("");
+  const userId = useRef<string | undefined>(undefined);
   const attempt = (token: string) => {
     setState({ kind: "checking" });
-    auth.signIn(token).then(onDone, () => setState({ kind: "failed" }));
+    auth.signIn(token, userId.current).then(onDone, () => setState({ kind: "failed" }));
   };
   useEffect(() => {
-    const token = takeTokenFromUrl(window.location, (url) => window.history.replaceState(null, "", url));
-    if (token) auth.signIn(token).then(onDone, () => setState({ kind: "failed" }));
-    else void Promise.resolve().then(() => setState({ kind: "missing" }));
+    const link = takeLinkFromUrl(window.location, (url) => window.history.replaceState(null, "", url));
+    if (link) {
+      userId.current = link.volunteerId;
+      auth.signIn(link.token, link.volunteerId).then(onDone, () => setState({ kind: "failed" }));
+      return;
+    }
+    const resume = auth.restore ? auth.restore() : Promise.resolve(null);
+    void resume.catch(() => null).then((s) => { if (s) onDone(s); else setState({ kind: "missing" }); });
   }, [auth, onDone]);
   return (
     <main className="vol-page">

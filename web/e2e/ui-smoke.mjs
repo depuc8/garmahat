@@ -54,6 +54,24 @@ try {
   await page.screenshot({ path: `${shots}/ui-dashboard.png`, fullPage: true });
   console.log(`dashboard: case refs ${shortRefs} · "Not Authorized" ${notAuth} · "Sample data" ${sample}`);
   ok = unsupported === 0 && notAuth === 0 && sample === 0 && shortRefs > 0;
+  // Volunteer link: issue one for Priya through the dashboard UI, open it in a fresh context (never printed).
+  await page.getByRole("button", { name: "Issue link for Priya" }).click();
+  const dialog = page.getByRole("dialog", { name: /Sign-in link for Priya/ });
+  await dialog.waitFor({ timeout: 15000 });
+  const link = (await dialog.locator("output").innerText()).trim();
+  const fresh = await browser.newContext({ viewport: { width: 390, height: 800 } });
+  const vp = await fresh.newPage();
+  await vp.goto(link);
+  await vp.getByText("Priya").first().waitFor({ timeout: 20000 }).catch(() => {});
+  await vp.waitForTimeout(1500);
+  const vbody = (await vp.locator("body").innerText()).replace(/\s+/g, " ");
+  const vNotAuth = (vbody.match(/Not Authorized/gi) ?? []).length;
+  const showsName = /Priya/.test(vbody);
+  const tokenGone = !vp.url().includes("t=");
+  await vp.screenshot({ path: `${shots}/ui-volunteer.png`, fullPage: true });
+  await fresh.close();
+  console.log(`volunteer view: name shown ${showsName} · "Not Authorized" ${vNotAuth} · token removed from address bar ${tokenGone}`);
+  ok = ok && showsName && vNotAuth === 0 && tokenGone;
 } catch (e) {
   await page.screenshot({ path: `${shots}/ui-smoke.png`, fullPage: true });
   console.log(`FAIL: ${e instanceof Error ? e.message.split("\n")[0] : e}`);

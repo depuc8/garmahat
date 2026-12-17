@@ -1,9 +1,9 @@
 import {
-  ADD_CASE_NOTE_MUTATION, ASSIGN_CASE_MUTATION, SET_URGENCY_MUTATION,
+  ADD_CASE_NOTE_MUTATION, ASSIGN_CASE_MUTATION, ISSUE_VOLUNTEER_LINK_MUTATION, SET_URGENCY_MUTATION,
   CASE_QUERY, MAP_SNAPSHOT_QUERY, OPEN_CASES_QUERY, SHELTERS_QUERY, SYSTEM_STATUS_QUERY, VOLUNTEERS_QUERY,
 } from "./operations";
 import type {
-  Alert, Case, CaseChange, CaseSummary, MapSnapshot, Mode, Shelter, SystemStatus, TimelineEvent, UrgencyLevel, Volunteer,
+  Alert, Case, CaseChange, CaseSummary, MapSnapshot, Mode, Shelter, SystemStatus, VolunteerLink, TimelineEvent, UrgencyLevel, Volunteer,
 } from "./types";
 
 /** Subscription transport. AppSync websocket lands later; mocks install their own. */
@@ -73,6 +73,10 @@ export class DashboardClient {
   }
   async assignCase(caseId: string, volunteerId: string, reason: string): Promise<Case | null> {
     return (await this.request<{ assignCase: Case | null }>(ASSIGN_CASE_MUTATION, { caseId, volunteerId, reason })).assignCase;
+  }
+  /** One-time sign-in link for a volunteer (single use, 15 min). Callers must never log the URL. */
+  async issueVolunteerLink(volunteerId: string): Promise<VolunteerLink> {
+    return (await this.request<{ issueVolunteerLink: VolunteerLink }>(ISSUE_VOLUNTEER_LINK_MUTATION, { volunteerId })).issueVolunteerLink;
   }
   async setUrgency(caseId: string, level: UrgencyLevel, reason: string): Promise<Case | null> {
     return (await this.request<{ setUrgency: Case | null }>(SET_URGENCY_MUTATION, { caseId, level, reason })).setUrgency;

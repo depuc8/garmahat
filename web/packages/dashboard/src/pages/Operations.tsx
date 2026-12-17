@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import type { LayoutContext } from "../components/Layout";
 import { CaseBody, useCase } from "./CaseDetail";
-import { MapView, URGENCY_COLOR, isEscalated, sortQueue, type CaseSummary, type MapPin, type Shelter } from "@garmahat/shared";
+import { MapView, URGENCY_COLOR, isEscalated, sortQueue, type CaseSummary, type MapPin, type Shelter, type Volunteer } from "@garmahat/shared";
 import { playEscalationSound, useSnapshot } from "../hooks";
+import { IssueLinkButton } from "../components/IssueLink";
 import { StateBadge, UrgencyBadge, ageMin } from "../components/Badges";
 
 function QueueItem({ c, selected, onSelect }: { c: CaseSummary; selected: boolean; onSelect: (id: string) => void }) {
@@ -44,6 +45,22 @@ function SheltersPanel({ shelters }: { shelters: Shelter[] }) {
             <strong>{s.name}</strong>
             <span>{s.freeBeds === null ? "Beds unknown" : `${s.freeBeds} / ${s.capacity} beds free`}</span>
             <span className="gm-meta">{s.type.toLowerCase()}{s.fresh ? "" : " · count may be stale"}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function VolunteersPanel({ volunteers }: { volunteers: Volunteer[] }) {
+  return (
+    <section className="gm-panel" aria-labelledby="vols-h">
+      <h2 id="vols-h">Volunteers</h2>
+      <ul className="gm-list">
+        {volunteers.map((v) => (
+          <li key={v.id} className="gm-vol">
+            <span><strong>{v.name}</strong> <span className="gm-meta">{v.onDuty ? v.status.toLowerCase() : "off duty"}</span></span>
+            <IssueLinkButton volunteer={v} />
           </li>
         ))}
       </ul>
@@ -110,6 +127,7 @@ export function OperationsPage() {
             ))}
           </ol>
         </section>
+        {data && <VolunteersPanel volunteers={data.volunteers} />}
         {data && <SheltersPanel shelters={data.shelters} />}
       </aside>
       <DetailPanel id={selected} modelId={status?.modelId} />

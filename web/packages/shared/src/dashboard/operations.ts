@@ -86,3 +86,7 @@ export const ON_ALERT_SUBSCRIPTION = /* GraphQL */ `
     onAlert(cityId: $cityId, mode: $mode) { cityId mode id kind caseId message at sound }
   }
 `;
+
+export const ISSUE_VOLUNTEER_LINK_MUTATION = /* GraphQL */ `
+  mutation IssueVolunteerLink($volunteerId: ID!) { issueVolunteerLink(volunteerId: $volunteerId) { volunteerId url expiresAt } }
+`;
