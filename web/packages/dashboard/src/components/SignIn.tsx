@@ -2,6 +2,14 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { currentStaffUser, staffSetNewPassword, staffSignIn, staffSignOut } from "@garmahat/shared/live";
 import { liveConfig } from "../client";
 
+export const SIGNED_OUT_EVENT = "gm-staff-signed-out";
+
+/** Signs out and tells RequireStaff (anywhere on the page) to show the sign-in form again. */
+export async function signOutStaff(): Promise<void> {
+  await staffSignOut();
+  window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+}
+
 /** Staff sign-in (Cognito) in live mode; transparent in mock mode. */
 export interface StaffSession { user: string; signOut: () => void }
 
@@ -9,6 +17,9 @@ export function RequireStaff({ children }: { children: ReactNode | ((s: StaffSes
   const [user, setUser] = useState<string | null | undefined>(liveConfig ? undefined : "mock");
   useEffect(() => {
     if (liveConfig) void currentStaffUser().then(setUser);
+    const out = () => setUser(null);
+    window.addEventListener(SIGNED_OUT_EVENT, out);
+    return () => window.removeEventListener(SIGNED_OUT_EVENT, out);
   }, []);
   if (!liveConfig || user) {
     return (
@@ -16,11 +27,11 @@ export function RequireStaff({ children }: { children: ReactNode | ((s: StaffSes
         {typeof children !== "function" && liveConfig && (
           <div className="gm-toolbar">
             <span className="gm-meta">Signed in as {user}</span>
-            <button type="button" className="gm-btn" onClick={() => void staffSignOut().then(() => setUser(null))}>Sign out</button>
+            <button type="button" className="gm-btn" onClick={() => void signOutStaff()}>Sign out</button>
           </div>
         )}
         {typeof children === "function"
-          ? children({ user: user ?? "mock", signOut: () => void staffSignOut().then(() => setUser(null)) })
+          ? children({ user: user ?? "mock", signOut: () => void signOutStaff() })
           : children}
       </>
     );

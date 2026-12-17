@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
-import type { LayoutContext } from "../components/Layout";
+import { useInlineError, type LayoutContext } from "../components/Layout";
 import { CaseBody, useCase } from "./CaseDetail";
 import { MapView, URGENCY_COLOR, isEscalated, sortQueue, type CaseSummary, type MapPin, type Shelter, type Volunteer } from "@garmahat/shared";
 import { dashClient } from "../client";
@@ -25,10 +25,11 @@ function QueueItem({ c, selected, onSelect }: { c: CaseSummary; selected: boolea
 
 function DetailPanel({ id, modelId }: { id: string | null; modelId: string | undefined }) {
   const { data, error, loading } = useCase(id ?? undefined);
+  const shown = useInlineError(id ? error : null);
   return (
     <section className="gm-panel gm-detail-panel" aria-label="Case detail" tabIndex={-1}>
       {!id && <p className="gm-empty">Select a case in the queue or on the map.</p>}
-      {id && error && <p className="gm-error" role="alert">{error}</p>}
+      {shown && <p className="gm-error" role="alert">{shown}</p>}
       {id && loading && !error && <p className="gm-meta">Loading case…</p>}
       {id && !loading && !error && !data && <p className="gm-error" role="alert">Case not found.</p>}
       {data && <><p className="gm-meta"><Link to={`/cases/${data.id}`}>Open full page</Link></p><CaseBody c={data} modelId={modelId} compact /></>}
@@ -104,6 +105,7 @@ export function OperationsPage() {
     setAnnounce(`${ids.length} new escalated ${ids.length === 1 ? "case" : "cases"}`);
     if (soundRef.current) playEscalationSound();
   });
+  const shownError = useInlineError(error);
   const [selected, setSelected] = useState<string | null>(null);
   const queue = useMemo(() => sortQueue(data?.cases ?? []), [data]);
   const pins = useMemo<MapPin[]>(() => {
@@ -139,7 +141,7 @@ export function OperationsPage() {
       <aside className="gm-side">
         <p className="gm-sr" role="status">{announce}</p>
         {polling && <p className="gm-meta" role="status">Live updates paused: refreshing every 10 s</p>}
-        {error && <p className="gm-error" role="alert">{error}</p>}
+        {shownError && <p className="gm-error" role="alert">{shownError}</p>}
         {!data && !error && <p className="gm-meta">Loading…</p>}
         <section className="gm-panel" aria-labelledby="queue-h">
           <h2 id="queue-h">Queue <span className="gm-meta">({queue.length} open)</span></h2>
