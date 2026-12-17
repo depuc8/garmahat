@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { MapView, URGENCY_COLOR, maskTranscript, type Case } from "@garmahat/shared";
+import { Link, useOutletContext, useParams } from "react-router-dom";
+import type { LayoutContext } from "../components/Layout";
+import { MapView, URGENCY_COLOR, isStubModel, maskTranscript, type Case } from "@garmahat/shared";
 import { CITY, MODE, dashClient } from "../client";
 import { OfferBadge, StateBadge, UrgencyBadge, fmtTime } from "../components/Badges";
 
-function useCase(id: string | undefined) {
+export function useCase(id: string | undefined) {
   const [state, setState] = useState<{ data: Case | null; error: string | null; loading: boolean }>({ data: null, error: null, loading: true });
   useEffect(() => {
     if (!id) return;
@@ -24,23 +25,24 @@ function useCase(id: string | undefined) {
 export function CaseDetailPage() {
   const { id } = useParams();
   const { data: c, error, loading } = useCase(id);
+  const { status } = useOutletContext<LayoutContext>();
   return (
     <main className="gm-page gm-detail">
       <p><Link to="/">← Operations</Link></p>
       {error && <p className="gm-error" role="alert">{error}</p>}
       {loading && !error && <p className="gm-meta">Loading case…</p>}
       {!loading && !error && !c && <p className="gm-error" role="alert">Case “{id}” not found.</p>}
-      {c && <CaseBody c={c} />}
+      {c && <CaseBody c={c} modelId={status?.modelId} />}
     </main>
   );
 }
 
-function CaseBody({ c }: { c: Case }) {
+export function CaseBody({ c, modelId, compact = false }: { c: Case; modelId?: string | null; compact?: boolean }) {
   const point = c.location?.point;
   return (
     <>
-      <h1>{c.shortRef} <UrgencyBadge level={c.urgencyLevel} /> <StateBadge state={c.state} /></h1>
-      <div className="gm-detail-grid">
+      <h1 className="gm-case-h">{c.shortRef} <UrgencyBadge level={c.urgencyLevel} /> <StateBadge state={c.state} /></h1>
+      <div className={compact ? "gm-detail-stack" : "gm-detail-grid"}>
         <section className="gm-panel" aria-labelledby="sum-h">
           <h2 id="sum-h">Summary</h2>
           <p>{c.peopleSummary ?? "No summary yet"}</p>
@@ -50,10 +52,10 @@ function CaseBody({ c }: { c: Case }) {
             <dt>Place</dt><dd>{c.location?.landmark ?? c.location?.address ?? "—"}</dd>
             <dt>Assigned</dt><dd>{c.assignment ? `${c.assignment.volunteerName}${c.assignment.etaS ? `, ETA ${Math.round(c.assignment.etaS / 60)} min` : ""}` : "Nobody yet"}</dd>
             <dt>Medical flag</dt><dd>{c.medicalFlag ? "Yes" : "No"}</dd>
-            {c.triage && <><dt>Triage</dt><dd>{c.triage.engine === "stub" ? "AI: stub" : c.triage.engine} · confidence {Math.round(c.triage.confidence * 100)}%</dd></>}
+            {c.triage && <><dt>Triage</dt><dd>{isStubModel(modelId ?? c.triage.modelId) && <span className="gm-chip gm-chip-warn">AI: stub</span>} {c.triage.summaryEn} · confidence {Math.round(c.triage.confidence * 100)}%</dd></>}
             {c.flags.length > 0 && <><dt>Flags</dt><dd>{c.flags.join(", ")}</dd></>}
           </dl>
-          {point && <MapView marker={point} height={160} label={`Location of ${c.shortRef}`}
+          {point && !compact && <MapView marker={point} height={160} label={`Location of ${c.shortRef}`}
             pins={[{ id: c.id, kind: "case", lat: point.lat, lng: point.lng, color: URGENCY_COLOR[c.urgencyLevel], label: c.shortRef }]} />}
         </section>
 

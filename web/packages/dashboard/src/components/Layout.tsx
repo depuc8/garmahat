@@ -1,31 +1,30 @@
 import { NavLink, Outlet } from "react-router-dom";
-import type { SystemStatus } from "@garmahat/shared";
-import { useAlerts, useMuted, useSystemStatus } from "../hooks";
+import { statusChips, timersLabel, type SystemStatus } from "@garmahat/shared";
+import { useAlerts, useSound, useSystemStatus } from "../hooks";
 
-export const STUB_MODEL_ID = "stub-llm/1.0";
+export interface LayoutContext { status: SystemStatus | null; soundOn: boolean }
 
 export function StatusChips({ status }: { status: SystemStatus | null }) {
   if (!status) return <span className="gm-meta">Loading status…</span>;
-  const simulated = status.testingMode || status.whatsappChannel.toUpperCase().includes("SIM");
   return (
     <ul className="gm-chips" aria-label="System status">
-      {simulated && <li className="gm-chip gm-chip-warn">Simulated phones</li>}
-      {status.modelId === STUB_MODEL_ID && <li className="gm-chip gm-chip-warn">AI triage: stub (Bedrock access pending)</li>}
+      {statusChips(status).map((c) => <li key={c.id} className="gm-chip gm-chip-warn">{c.text}</li>)}
     </ul>
   );
 }
 
 export function TimersBanner({ scale }: { scale: number | undefined }) {
-  if (scale === undefined || scale === 1) return null;
-  return <div className="gm-timers" role="status">Timers ×{scale}</div>;
+  const label = timersLabel(scale);
+  return label ? <div className="gm-timers" role="status">{label}</div> : null;
 }
 
 export function Layout() {
   const status = useSystemStatus();
-  const [muted, toggleMute] = useMuted();
-  const alerts = useAlerts(muted);
+  const [soundOn, toggleSound] = useSound();
+  const alerts = useAlerts();
+  const ctx: LayoutContext = { status: status.data, soundOn };
   return (
-    <>
+    <div className="gm-shell">
       <TimersBanner scale={status.data?.timerScale} />
       <header className="gm-header">
         <strong className="gm-brand">Garmahat</strong>
@@ -35,14 +34,14 @@ export function Layout() {
         </nav>
         <StatusChips status={status.data} />
         {status.error && <span className="gm-error" role="alert">{status.error}</span>}
-        <button type="button" className="gm-btn gm-mute" aria-pressed={muted} onClick={toggleMute}>
-          {muted ? "🔇 Sound muted" : "🔔 Escalation sound on"}
+        <button type="button" className="gm-btn gm-mute" aria-pressed={soundOn} onClick={toggleSound}>
+          {soundOn ? "🔔 Escalation sound on" : "🔇 Escalation sound off"}
         </button>
       </header>
       <div className="gm-alerts" role="log" aria-label="Alerts" aria-live="polite">
-        {alerts.slice(0, 2).map((a) => <p key={a.id} className={`gm-alert gm-alert-${a.kind.toLowerCase()}`}>⚠ {a.message}</p>)}
+        {alerts.slice(0, 1).map((a) => <p key={a.id} className={`gm-alert gm-alert-${a.kind.toLowerCase()}`}>⚠ {a.message}</p>)}
       </div>
-      <Outlet />
-    </>
+      <Outlet context={ctx} />
+    </div>
   );
 }

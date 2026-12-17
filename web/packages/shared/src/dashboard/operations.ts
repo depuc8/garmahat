@@ -21,9 +21,7 @@ export const MAP_SNAPSHOT_QUERY = /* GraphQL */ `
     }
   }
 `;
-export const CASE_QUERY = /* GraphQL */ `
-  query CaseDetail($id: ID, $shortRef: String, $timelineLimit: Int) {
-    case(id: $id, shortRef: $shortRef) {
+const caseFields = (limit: string): string => `
       id shortRef cityId mode state urgencyScore urgencyLevel medicalFlag
       location { point { lat lng } address landmark zoneId source }
       peopleSummary needs { item quantity }
@@ -44,8 +42,27 @@ export const CASE_QUERY = /* GraphQL */ `
         volunteerId volunteerName claimedAt etaS reachedAt releasedAt releaseReason recommendedShelterId
       }
       outcomes cancelReason mergedInto parentCaseId flags createdAt unassignedSince closedAt
-      timeline(limit: $timelineLimit) { items { at actor action fromState toState reason details } nextToken }
-    }
+      timeline(limit: ${limit}) { items { at actor action fromState toState reason details } nextToken }
+`;
+
+export const CASE_QUERY = /* GraphQL */ `
+  query CaseDetail($id: ID, $shortRef: String, $timelineLimit: Int) {
+    case(id: $id, shortRef: $shortRef) {${caseFields("$timelineLimit")}    }
+  }
+`;
+export const ASSIGN_CASE_MUTATION = /* GraphQL */ `
+  mutation AssignCase($caseId: ID!, $volunteerId: ID!, $reason: String!) {
+    assignCase(caseId: $caseId, volunteerId: $volunteerId, reason: $reason) {${caseFields("100")}    }
+  }
+`;
+export const SET_URGENCY_MUTATION = /* GraphQL */ `
+  mutation SetUrgency($caseId: ID!, $level: UrgencyLevel!, $reason: String!) {
+    setUrgency(caseId: $caseId, level: $level, reason: $reason) {${caseFields("100")}    }
+  }
+`;
+export const ADD_CASE_NOTE_MUTATION = /* GraphQL */ `
+  mutation AddCaseNote($caseId: ID!, $note: String!) {
+    addCaseNote(caseId: $caseId, note: $note) { at actor action fromState toState reason details }
   }
 `;
 export const VOLUNTEERS_QUERY = /* GraphQL */ `

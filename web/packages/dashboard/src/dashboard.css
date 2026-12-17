@@ -10,12 +10,23 @@
 .gm-alerts { padding: 0 16px; }
 .gm-alert { margin: 6px 0 0; padding: 6px 10px; border-radius: 6px; background: #4a1d1d; border: 1px solid #ff5d5d; }
 a { color: var(--accent); }
-.gm-ops { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; padding: 16px; }
-@media (max-width: 900px) { .gm-ops { grid-template-columns: 1fr; } }
-.gm-mapcol .gm-map { width: 100%; }
+.gm-shell { height: 100dvh; display: flex; flex-direction: column; }
+.gm-shell > .gm-page, .gm-shell > .gm-detail { overflow: auto; flex: 1; }
+.gm-header { padding: 6px 12px; gap: 8px 12px; }
+.gm-ops { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px 360px; gap: 10px; padding: 10px 12px; }
+@media (max-width: 1000px) { .gm-shell { height: auto; } .gm-ops { grid-template-columns: 1fr; } .gm-ops .gm-map { height: 320px !important; } }
+.gm-mapcol { display: flex; flex-direction: column; min-height: 0; }
+.gm-mapcol .gm-map { width: 100%; flex: 1; min-height: 0; }
+.gm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+.gm-side > .gm-panel:first-of-type { flex: 1; min-height: 0; overflow-y: auto; }
+.gm-shelters { max-height: 32%; overflow-y: auto; }
+.gm-detail-panel { min-height: 0; overflow-y: auto; }
+.gm-detail-stack { display: flex; flex-direction: column; gap: 10px; }
+.gm-detail-stack .gm-panel { background: var(--panel-2); }
+.gm-case-h { font-size: 17px; margin: 0 0 8px; }
 .gm-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .gm-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
-.gm-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.gm-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
 .gm-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
 .gm-panel h2 { margin: 0 0 8px; font-size: 15px; }
 .gm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }

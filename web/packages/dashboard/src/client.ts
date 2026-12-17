@@ -1,5 +1,5 @@
 import { DashboardClient, SimClient, liveConfigFromEnv } from "@garmahat/shared";
-import { createAppSyncSimClient, configureAmplify } from "@garmahat/shared/live";
+import { createAppSyncDashClient, createAppSyncSimClient, configureAmplify } from "@garmahat/shared/live";
 import { subscribe } from "./mocks/store";
 import { dashSubscribe } from "./mocks/dashStore";
 
@@ -9,7 +9,8 @@ if (liveConfig) configureAmplify(liveConfig);
 
 // Live: simulator talks to AppSync (Cognito staff sign-in). Otherwise MSW mocks (CI, local dev).
 export const simClient: SimClient = liveConfig ? createAppSyncSimClient() : new SimClient({ subscribe });
-// Dashboard pages still run on mocks until their own wiring task.
-export const dashClient = new DashboardClient({ subscribe: dashSubscribe });
+// Dashboard: live AppSync when configured (resolvers land with T18); VITE_DASH_MOCK=1 keeps the MSW mocks even then.
+export const dashMocked = !liveConfig || import.meta.env.VITE_DASH_MOCK === "1";
+export const dashClient: DashboardClient = dashMocked ? new DashboardClient({ subscribe: dashSubscribe }) : createAppSyncDashClient();
 export const CITY = "patna";
 export const MODE = "REAL" as const;

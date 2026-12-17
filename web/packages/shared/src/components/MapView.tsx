@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
+import { mapStyleFromEnv } from "../mapStyle";
 import { PATNA_BOUNDS, PATNA_CENTER, clampToPatna } from "../patna";
 
 // The ONLY file that touches MapLibre. Swap this for Amazon Location later.
-// Free demo style for now (no key).
-const DEMO_STYLE = "https://demotiles.maplibre.org/style.json";
+// Base style: VITE_MAP_STYLE_URL (Amazon Location) when set, otherwise a plain offline style (no external tiles).
 
 export interface MapPin {
   id: string;
@@ -24,7 +24,7 @@ export interface MapViewProps {
   marker?: { lat: number; lng: number };
   /** When set, the map is interactive: clicking picks a point (clamped to Patna). */
   onPick?: (p: { lat: number; lng: number }) => void;
-  height?: number;
+  height?: number | string;
   label?: string;
 }
 
@@ -50,7 +50,7 @@ export function MapView({ marker, pins, onPick, height = 120, label = "Map" }: M
         const start = initial.current ?? PATNA_CENTER;
         const map = new maplibregl.Map({
           container: el.current,
-          style: DEMO_STYLE,
+          style: mapStyleFromEnv(),
           center: [start.lng, start.lat],
           zoom: interactive ? 11 : 13,
           maxBounds: interactive ? PATNA_BOUNDS : undefined,

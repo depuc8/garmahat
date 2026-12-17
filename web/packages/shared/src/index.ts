@@ -3,6 +3,7 @@ export * from "./types";
 export * from "./payload";
 export * from "./patna";
 export * from "./media";
+export * from "./mapStyle";
 export * from "./client";
 export * from "./thread";
 export * from "./liveConfig";

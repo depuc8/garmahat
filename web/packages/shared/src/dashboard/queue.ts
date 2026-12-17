@@ -29,3 +29,10 @@ export const CASE_STATE_LABEL: Record<CaseState, string> = {
 export const OFFER_STATE_LABEL: Record<OfferState, string> = {
   PENDING: "Offered", ACCEPTED: "Accepted", LOST_RACE: "Lost race", WITHDRAWN: "Withdrawn", EXPIRED: "Expired", PASSED: "Passed",
 };
+
+/** Ids of cases that are escalated now but were not in `prev`. `prev` null (first load) yields none. */
+export function newEscalations(prev: ReadonlySet<string> | null, cases: readonly CaseSummary[]): string[] {
+  if (!prev) return [];
+  return cases.filter((c) => isEscalated(c) && !prev.has(c.id)).map((c) => c.id);
+}
+export const escalatedIds = (cases: readonly CaseSummary[]): Set<string> => new Set(cases.filter(isEscalated).map((c) => c.id));
