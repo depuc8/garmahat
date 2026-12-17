@@ -1,0 +1,44 @@
+SHELL := /bin/bash
+.SHELLFLAGS := -eu -o pipefail -c
+UV := uv run --locked --directory backend
+CDK := npm --prefix infra run --silent cdk --
+export AWS_REGION ?= ap-south-1
+
+.PHONY: dev lint test test-fast contracts synth diff deploy deploy-web smoke eval seed walkthrough-reset scenario
+
+dev:
+	@if podman container exists garmahat-ddb; then podman start garmahat-ddb; else \
+		podman run -d --name garmahat-ddb -p 127.0.0.1:8000:8000 \
+			docker.io/amazon/dynamodb-local:latest -jar DynamoDBLocal.jar -inMemory -sharedDb; fi
+
+infra/node_modules/.installed: infra/package.json infra/package-lock.json
+	npm --prefix infra ci --no-audit --no-fund
+	touch $@
+
+lint: infra/node_modules/.installed
+	$(UV) ruff check .
+	$(UV) ruff format --check .
+	npm --prefix infra run lint
+
+test test-fast: infra/node_modules/.installed
+	$(UV) pytest -q $(if $(filter test-fast,$@),-m 'not ddb')
+	npm --prefix infra test
+
+contracts:
+	$(UV) python generate_contracts.py
+
+synth: infra/node_modules/.installed
+	env -u AWS_PROFILE -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY -u AWS_SESSION_TOKEN \
+		AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null AWS_EC2_METADATA_DISABLED=true \
+		CDK_DISABLE_CLI_TELEMETRY=true $(CDK) synth --no-lookups --no-notices --quiet
+
+diff: infra/node_modules/.installed
+	$(CDK) diff
+
+deploy: infra/node_modules/.installed
+	@logs="$$HOME/garmahat-ops/logs"; mkdir -p "$$logs"; stamp=$$(date -u +%Y%m%dT%H%M%SZ); \
+		$(CDK) diff 2>&1 | tee "$$logs/diff-$$stamp.txt"; \
+		$(CDK) deploy --all --require-approval never 2>&1 | tee "$$logs/deploy-$$stamp.txt"
+
+deploy-web smoke eval seed walkthrough-reset scenario:
+	@echo "$@ not implemented yet (Txx)"
