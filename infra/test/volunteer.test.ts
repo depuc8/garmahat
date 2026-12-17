@@ -171,7 +171,7 @@ test("offer fields use the shared service and can invoke only the signal and mes
   for (const field of ["respondToOffer", "markReached", "pendingOffers", "activeCase"]) {
     t.hasResourceProperties("AWS::AppSync::Resolver", {
       FieldName: field, TypeName: ["respondToOffer", "markReached"].includes(field) ? "Mutation" : "VolunteerSelf",
-      DataSourceName: Match.anyValue(),
+      DataSourceName: "VolunteerOffersSource",
     });
   }
 });
