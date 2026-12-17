@@ -72,8 +72,16 @@ class CaseRepository:
             }
         }
 
-    def update(self, case: Case, changes: dict, guard: str = "", **params: object) -> dict:
-        names = {f"#{key}": key for key in changes}
+    def update(
+        self,
+        case: Case,
+        changes: dict,
+        guard: str = "",
+        *,
+        bump_event_seq: bool = True,
+        **params: object,
+    ) -> dict:
+        names = {"#state": "state", **{f"#{key}": key for key in changes}}
         values = {f":{k}": v for k, v in changes.items() if v is not None}
         values.update({":old": case.state, ":v": case.version, ":one": 1, **params})
         sets = [f"#{k} = :{k}" for k, v in changes.items() if v is not None]
@@ -81,7 +89,9 @@ class CaseRepository:
         expression = "SET " + ", ".join(sets)
         if remove:
             expression += " REMOVE " + ", ".join(remove)
-        expression += " ADD version :one, eventSeq :one"
+        expression += " ADD version :one"
+        if bump_event_seq:
+            expression += ", eventSeq :one"
         return {
             "Update": {
                 "TableName": self.table,

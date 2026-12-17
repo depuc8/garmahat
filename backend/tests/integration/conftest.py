@@ -21,27 +21,31 @@ from garmahat.testing.clock import FakeClock
 VOLUNTEER = Actor(type="volunteer", id="x")
 
 
-def make_table(ddb: BaseClient) -> str:
+def make_table(ddb: BaseClient, indexes: tuple[str, ...] = ("GSI4",)) -> str:
     table = f"offers-{uuid4().hex}"
+
+    def keys(prefix: str) -> list[dict]:
+        return [
+            {"AttributeName": f"{prefix}PK", "KeyType": "HASH"},
+            {"AttributeName": f"{prefix}SK", "KeyType": "RANGE"},
+        ]
+
     ddb.create_table(
         TableName=table,
         BillingMode="PAY_PER_REQUEST",
         AttributeDefinitions=[
-            {"AttributeName": k, "AttributeType": "S"} for k in ("PK", "SK", "GSI4PK", "GSI4SK")
+            {"AttributeName": f"{prefix}{suffix}", "AttributeType": "S"}
+            for prefix in ("", *indexes)
+            for suffix in ("PK", "SK")
         ],
-        KeySchema=[
-            {"AttributeName": "PK", "KeyType": "HASH"},
-            {"AttributeName": "SK", "KeyType": "RANGE"},
-        ],
+        KeySchema=keys(""),
         GlobalSecondaryIndexes=[
             {
-                "IndexName": "GSI4",
-                "KeySchema": [
-                    {"AttributeName": "GSI4PK", "KeyType": "HASH"},
-                    {"AttributeName": "GSI4SK", "KeyType": "RANGE"},
-                ],
+                "IndexName": index,
+                "KeySchema": keys(index),
                 "Projection": {"ProjectionType": "ALL"},
             }
+            for index in indexes
         ],
     )
     return table

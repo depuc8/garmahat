@@ -8,11 +8,12 @@ from garmahat.adapters.channel import OutboundMessage, PartyRef
 from garmahat.adapters.dynamo import CaseRepository
 from garmahat.adapters.sim import SimAdapter
 from garmahat.config import CityConfig
-from garmahat.contracts import InputRefs, Inputs
+from garmahat.contracts import InputRefs
 from garmahat.domain.entities import Case
 from garmahat.domain.keywords import scan
 from garmahat.services import medical, messenger, parties
 from garmahat.services.case import stamp
+from garmahat.services.score_inputs import score_inputs
 from garmahat.services.triage import TriageRequest, TriageService
 
 
@@ -53,15 +54,7 @@ def triage(repo: CaseRepository, case: Case, version: int) -> None:
     text = "\n".join(row.get("text", "") for row in rows)
     resp = medical.answer(rows, repo.read(cid).get("respAskedAt"))
     cues = scan(text).facts
-    weather = min(
-        repo.query(f"CITY#{case.city_id}", "WX#"), key=lambda r: r["apparentC"], default={}
-    )
-    inputs = Inputs(
-        apparent_temperature_c=weather.get("apparentC", 8),
-        weather_observed_at=weather.get("observedAt", now),
-        weather_source="city_worst_case" if weather else "default",
-        minutes_unassigned=max(0, int((now - case.created_at).total_seconds() / 60)),
-    )
+    inputs, snapshot = score_inputs(repo, case, now)
     request = TriageRequest(
         cid,
         version,
@@ -69,7 +62,7 @@ def triage(repo: CaseRepository, case: Case, version: int) -> None:
         parties.language(text, cues.report_language),
         cues.report_script,
         inputs,
-        InputRefs(report_ids=ids, weather_snapshot=weather.get("SK")),
+        InputRefs(report_ids=ids, weather_snapshot=snapshot),
         "initial" if version == 1 else "follow_up_answer" if resp else "new_report",
         resp,
     )
