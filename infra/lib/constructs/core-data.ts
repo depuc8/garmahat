@@ -14,6 +14,7 @@ import { LOG_RETENTION } from "./core-foundation";
 export interface CoreDataProps {
   readonly stage: string;
   readonly dataKey: kms.IKey;
+  readonly reportOrigins?: readonly string[];
   readonly simMediaOrigins: readonly string[];
 }
 
@@ -51,8 +52,14 @@ export class CoreData extends Construct {
       autoDeleteObjects: true,
     };
 
+    const reportCors = props.reportOrigins?.length ? [{
+      allowedMethods: [s3.HttpMethods.POST],
+      allowedOrigins: [...props.reportOrigins],
+      allowedHeaders: ["Content-Type"],
+    }] : undefined;
     this.mediaBucket = new s3.Bucket(this, "Media", {
       ...bucketDefaults,
+      cors: reportCors,
       lifecycleRules: [
         expiryRule("ExpireMedia", 30, "media/"),
         expiryRule("ExpireText", 30, "text/"),
@@ -62,6 +69,7 @@ export class CoreData extends Construct {
     this.quarantineBucket = new s3.Bucket(this, "Quarantine", {
       ...bucketDefaults,
       versioned: false,
+      cors: reportCors,
       lifecycleRules: [expiryRule("ExpireQuarantine", 1)],
     });
     this.simMediaBucket = new s3.Bucket(this, "SimMedia", {
