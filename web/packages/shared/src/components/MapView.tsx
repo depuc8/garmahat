@@ -35,6 +35,7 @@ export function MapView({ marker, pins, onPick, height = 120, label = "Map" }: M
   const pickRef = useRef(onPick);
   useEffect(() => { pickRef.current = onPick; });
   const interactive = onPick !== undefined;
+  const manyPins = pins !== undefined;
   const markerRef = useRef<{ setLngLat: (l: [number, number]) => unknown } | null>(null);
   const initial = useRef(marker);
   const pinsRef = useRef(pins);
@@ -48,22 +49,33 @@ export function MapView({ marker, pins, onPick, height = 120, label = "Map" }: M
         const [maplibregl] = await Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")]);
         if (cancelled || !el.current) return;
         const start = initial.current ?? PATNA_CENTER;
+        // The many-pin dashboard map pans and zooms (but picks nothing); single-marker previews stay static.
+        const pannable = interactive || manyPins;
         const map = new maplibregl.Map({
           container: el.current,
           style: mapStyleFromEnv(),
           center: [start.lng, start.lat],
-          zoom: interactive ? 11 : 13,
-          maxBounds: interactive ? PATNA_BOUNDS : undefined,
-          interactive,
-          attributionControl: interactive ? undefined : false,
+          zoom: pannable ? 11 : 13,
+          maxBounds: pannable ? PATNA_BOUNDS : undefined,
+          interactive: pannable,
+          // Map data attribution is required by Amazon Location's data providers.
+          attributionControl: { compact: true },
         });
+        let fitted = false;
         const mk = new maplibregl.Marker({ color: "#8b9cff" });
         markerRef.current = mk;
         if (initial.current) mk.setLngLat([initial.current.lng, initial.current.lat]).addTo(map);
         let drawn: MarkerLike[] = [];
         syncRef.current = () => {
           drawn.forEach((m) => m.remove());
-          drawn = (pinsRef.current ?? []).map((p) => {
+          const all = pinsRef.current ?? [];
+          if (!fitted && all.length > 1) {
+            fitted = true;
+            const lngs = all.map((p) => p.lng), lats = all.map((p) => p.lat);
+            map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]],
+              { padding: 40, maxZoom: 14, animate: false });
+          }
+          drawn = all.map((p) => {
             const node = document.createElement("button");
             node.type = "button";
             node.className = `gm-pin gm-pin-${p.kind}${p.selected ? " gm-pin-selected" : ""}`;
@@ -91,7 +103,7 @@ export function MapView({ marker, pins, onPick, height = 120, label = "Map" }: M
       cancelled = true;
       cleanup();
     };
-  }, [interactive]);
+  }, [interactive, manyPins]);
 
   useEffect(() => {
     pinsRef.current = pins;
