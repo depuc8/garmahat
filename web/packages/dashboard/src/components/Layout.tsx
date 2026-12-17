@@ -1,9 +1,36 @@
-import { NavLink, Outlet } from "react-router-dom";
-import { statusChips, timersLabel, type SystemStatus } from "@garmahat/shared";
+import { useCallback, useEffect, useState } from "react";
+import { NavLink, Outlet, useOutletContext } from "react-router-dom";
+import { AUTH_ERROR_TEXT, isAuthError, statusChips, timersLabel, type SystemStatus } from "@garmahat/shared";
 import { useAlerts, useSound, useSystemStatus } from "../hooks";
 import { dashMocked } from "../client";
+import { signOutStaff } from "./SignIn";
 
-export interface LayoutContext { status: SystemStatus | null; soundOn: boolean }
+export interface LayoutContext { status: SystemStatus | null; soundOn: boolean; reportAuthError?: (on: boolean) => void }
+
+export function AuthErrorBanner() {
+  return (
+    <div className="gm-error gm-auth-banner" role="alert">
+      <span>{AUTH_ERROR_TEXT}</span>{" "}
+      <button type="button" className="gm-btn" onClick={() => void signOutStaff()}>Sign out and sign in again</button>
+    </div>
+  );
+}
+
+/**
+ * Shows a load error inline, except an auth error: that is reported to the Layout, which renders one banner for the page.
+ * Returns the text to show inline (null when there is none or it went to the banner).
+ */
+export function useInlineError(error: string | null): string | null {
+  const ctx = useOutletContext<LayoutContext | null>();
+  const report = ctx?.reportAuthError;
+  const auth = error !== null && isAuthError(error);
+  useEffect(() => {
+    if (!auth || !report) return;
+    report(true);
+    return () => report(false);
+  }, [auth, report]);
+  return auth && report ? null : error;
+}
 
 export function StatusChips({ status }: { status: SystemStatus | null }) {
   if (!status) return <span className="gm-meta">Loading status…</span>;
@@ -23,9 +50,13 @@ export function Layout() {
   const status = useSystemStatus();
   const [soundOn, toggleSound] = useSound();
   const alerts = useAlerts();
-  const ctx: LayoutContext = { status: status.data, soundOn };
+  const [pageAuth, setPageAuth] = useState(0);
+  const reportAuthError = useCallback((on: boolean) => setPageAuth((n) => Math.max(0, n + (on ? 1 : -1))), []);
+  const statusAuth = status.error !== null && isAuthError(status.error);
+  const ctx: LayoutContext = { status: status.data, soundOn, reportAuthError };
   return (
     <div className="gm-shell">
+      {(statusAuth || pageAuth > 0) && <AuthErrorBanner />}
       <TimersBanner scale={status.data?.timerScale} />
       <header className="gm-header">
         <strong className="gm-brand">Garmahat</strong>
@@ -35,7 +66,7 @@ export function Layout() {
         </nav>
         <StatusChips status={status.data} />
         {dashMocked && <span className="gm-chip gm-chip-warn" role="note">Sample data: live dashboard API not deployed yet</span>}
-        {status.error && <span className="gm-error" role="alert">{status.error}</span>}
+        {status.error && !statusAuth && <span className="gm-error" role="alert">{status.error}</span>}
         <button type="button" className="gm-btn gm-mute" aria-pressed={soundOn} onClick={toggleSound}>
           {soundOn ? "🔔 Escalation sound on" : "🔇 Escalation sound off"}
         </button>

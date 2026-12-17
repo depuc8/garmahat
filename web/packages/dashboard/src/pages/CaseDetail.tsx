@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useOutletContext, useParams } from "react-router-dom";
-import type { LayoutContext } from "../components/Layout";
-import { MapView, URGENCY_COLOR, isStubModel, maskTranscript, type Case } from "@garmahat/shared";
+import { useInlineError, type LayoutContext } from "../components/Layout";
+import { MapView, URGENCY_COLOR, isStubModel, maskTranscript, type Case, type CaseLocation, type ReportSummary } from "@garmahat/shared";
 import { CITY, MODE, dashClient } from "../client";
 import { OffersPanel } from "../components/OffersPanel";
 import { TracePanel } from "../components/TracePanel";
@@ -51,16 +51,29 @@ export function CaseDetailPage() {
   const { id } = useParams();
   const { data: c, error, loading, polling } = useCase(id);
   const { status } = useOutletContext<LayoutContext>();
+  const shown = useInlineError(error);
   return (
     <main className="gm-page gm-detail">
       <p><Link to="/">← Operations</Link></p>
       {polling && <p className="gm-meta">Live updates paused, refreshing every 5 s.</p>}
-      {error && <p className="gm-error" role="alert">{error}</p>}
+      {shown && <p className="gm-error" role="alert">{shown}</p>}
       {loading && !error && <p className="gm-meta">Loading case…</p>}
       {!loading && !error && !c && <p className="gm-error" role="alert">Case “{id}” not found.</p>}
       {c && <CaseBody c={c} modelId={status?.modelId} />}
     </main>
   );
+}
+
+/** Text for one report row: the transcript, else a label for what the report carried. */
+export function reportText(r: ReportSummary, loc: CaseLocation | null): string {
+  const text = maskTranscript(r.transcriptMasked);
+  if (text) return text;
+  if (r.voiceUrl) return "Voice note";
+  if (loc && (loc.point || loc.landmark || loc.address)) {
+    const place = loc.landmark ?? loc.address;
+    return place ? `Location pin (${place})` : "Location pin";
+  }
+  return "(no text)";
 }
 
 export function CaseBody({ c, modelId, compact = false }: { c: Case; modelId?: string | null; compact?: boolean }) {
@@ -90,7 +103,7 @@ export function CaseBody({ c, modelId, compact = false }: { c: Case; modelId?: s
           {c.reports.length === 0 && <p className="gm-empty">No reports.</p>}
           {c.reports.map((r) => (
             <blockquote key={r.id} className="gm-quote">
-              <p>{maskTranscript(r.transcriptMasked) || "(no text)"}</p>
+              <p>{reportText(r, c.location)}</p>
               <footer className="gm-meta">{r.channel} · {fmtTime(r.receivedAt)}</footer>
             </blockquote>
           ))}
