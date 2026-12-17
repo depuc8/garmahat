@@ -78,7 +78,8 @@ export class CoreData extends Construct {
       // A SigV4 presigned PUT uses the bucket default. Its signing role needs kms:GenerateDataKey.
       cors: [{
         allowedMethods: [s3.HttpMethods.PUT],
-        allowedOrigins: [...props.simMediaOrigins],
+        // The deployed dashboard uploads with presigned PUTs: reportOrigins = [web origin, ...local dev origins].
+        allowedOrigins: [...(props.reportOrigins?.length ? props.reportOrigins : props.simMediaOrigins)],
         allowedHeaders: ["Content-Type"],
       }],
     });

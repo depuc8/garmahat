@@ -41,3 +41,19 @@ test("public report routes use a regional throttled API with validators and scop
       AllowedOrigins: [Match.anyValue(), ...dev.simMediaOrigins], AllowedHeaders: ["Content-Type"] }] },
   }, 2);
 }, 60000);
+
+test("simulator media accepts presigned PUTs from the deployed dashboard and local dev, each origin once", () => {
+  const data = Template.fromJSON(createApp().synth().getStackByName("Data").template);
+  const buckets = Object.values(data.findResources("AWS::S3::Bucket"))
+    .filter(b => JSON.stringify(b.Properties.LifecycleConfiguration ?? {}).includes("ExpireSimMedia"));
+  expect(buckets).toHaveLength(1);
+  const origins = buckets[0].Properties.CorsConfiguration.CorsRules[0].AllowedOrigins;
+  expect(JSON.stringify(origins[0])).toContain("Fn::ImportValue");
+  expect(origins.slice(1)).toEqual([...dev.simMediaOrigins]);
+  for (const bucket of Object.values(data.findResources("AWS::S3::Bucket"))) {
+    for (const rule of bucket.Properties.CorsConfiguration?.CorsRules ?? []) {
+      const seen = rule.AllowedOrigins.map((o: unknown) => JSON.stringify(o));
+      expect(new Set(seen).size).toBe(seen.length);
+    }
+  }
+}, 60000);

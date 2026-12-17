@@ -17,7 +17,6 @@ export const dev = {
   },
   timers: { scale: 1 },
   testing: { enabled: false },
-  // The deployed dashboard (Amplify) uploads simulator media straight to S3 with presigned PUTs.
-  simMediaOrigins: ["https://main.d2lai7t6jdi97c.amplifyapp.com", "http://localhost:5173", "http://localhost:5174", "http://localhost:5175"],
+  simMediaOrigins: ["http://localhost:5173", "http://localhost:5174", "http://localhost:5175"],
   lambda: { architecture: "x86_64" },
 } as const;
