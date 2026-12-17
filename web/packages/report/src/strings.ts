@@ -1,0 +1,63 @@
+import { createT, pickLocale, type Messages } from "@garmahat/shared";
+
+const en = {
+  "app.title": "Report a person in need",
+  "demo.banner": "Demo build · mock data. Nothing is sent to anyone (Simulated phone, AI: stub).",
+  "emergency": "If someone is in immediate danger, call 112 now.",
+  "step.pin": "1. Where is the person?",
+  "step.pin.help": "Tap the map to drop a pin on the spot. Patna only.",
+  "step.text": "2. What do you see? (optional)",
+  "step.text.help": "For example: how many people, what they are doing, what they need. You can leave this empty.",
+  "step.contact": "3. Contact (optional)",
+  "contact.consent": "You may contact me about this report",
+  "contact.consent.help": "We use your number only to ask a question or send an update about this report. You can skip this.",
+  "contact.phone": "Your phone number",
+  "contact.nophoto": "Please do not take or send pictures of the person.",
+  "pin.chosen": "Pin set at {lat}, {lng}",
+  "pin.none": "No pin yet",
+  "err.pin.required": "Tap the map to drop a pin first.",
+  "err.pin.outside": "The pin must be inside Patna.",
+  "err.text.tooLong": "That is too long. Please keep it under {max} characters.",
+  "err.phone.required": "Enter your number, or untick the box.",
+  "err.phone.invalid": "That does not look like a phone number.",
+  "err.submit": "We could not send your report. Please try again.",
+  "err.rate": "Too many reports from here right now. Please wait a minute and try again.",
+  "submit": "Send report",
+  "sending": "Sending…",
+  "text.count": "{n} of {max}",
+  "msg.instead": "Message us instead",
+  "msg.placeholder": "Messaging us on WhatsApp is not connected in this demo (placeholder).",
+  "done.title": "Report received",
+  "done.ref": "Your reference: {ref}",
+  "done.wa": "Get updates on WhatsApp",
+  "done.status": "See what is happening",
+  "status.title": "Report status",
+  "status.ref": "Reference {ref}",
+  "status.loading": "Checking…",
+  "status.notFound": "We could not find this report. Check the link.",
+  "status.error": "We could not check just now. We will try again.",
+  "status.eta": "A volunteer should arrive in about {n} min.",
+  "status.NEW": "We got your report and are reading it.",
+  "status.NEEDS_INFO": "We need a little more information to help.",
+  "status.DISPATCHING": "We are finding a volunteer near the person.",
+  "status.ESCALATED": "A coordinator is looking for help for this person.",
+  "status.ASSIGNED": "A volunteer is on the way.",
+  "status.ON_SITE": "A volunteer has reached the spot.",
+  "status.RESOLVED": "Help was given. Thank you for telling us.",
+  "status.MERGED": "Someone else reported the same person. We are helping them, thank you.",
+  "status.CANCELLED": "This report was closed.",
+  "answer.label": "Your answer",
+  "answer.send": "Send answer",
+  "answer.sent": "Thank you, we got your answer.",
+  "cancel.button": "Cancel this report",
+  "cancel.done": "Your report was cancelled.",
+  "cancel.late": "It is too late to cancel online. A volunteer may already be helping.",
+  "back": "Report another person",
+} as const;
+export type StringKey = keyof typeof en;
+// Hindi lands later: add keys here, anything missing falls back to English.
+const messages: Messages<StringKey> = { en, hi: {} };
+
+export const locale = pickLocale(typeof location === "undefined" ? "" : location.search, typeof navigator === "undefined" ? "en" : navigator.language);
+export const t = createT(messages, locale);
+export const STRING_KEYS = Object.keys(en) as StringKey[];

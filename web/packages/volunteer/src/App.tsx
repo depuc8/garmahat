@@ -1,0 +1,126 @@
+import { useEffect, useState } from "react";
+import { DemoBanner } from "@garmahat/shared";
+import type { VolunteerAuth, Session } from "./auth";
+import { takeTokenFromUrl } from "./auth";
+import type { VolunteerClient } from "./client";
+import { ActiveTask } from "./components/ActiveTask";
+import { Bag } from "./components/Bag";
+import { OfferCard } from "./components/OfferCard";
+import { PositionPanel } from "./components/PositionPanel";
+import { t } from "./strings";
+import type { GeoPoint, PositionSource, TravelMode } from "./types";
+import { useVolunteer } from "./useVolunteer";
+
+export interface AppProps {
+  auth: VolunteerAuth;
+  client: VolunteerClient;
+  subscribe?: (cb: () => void) => () => void;
+  /** Demo-only: queues a fake offer. Absent in live mode. */
+  demoOffer?: () => void;
+}
+
+type AuthState = { kind: "checking" } | { kind: "missing" } | { kind: "failed" } | { kind: "ok"; session: Session };
+
+function SignIn({ auth, onDone }: { auth: VolunteerAuth; onDone: (s: Session) => void }) {
+  const [state, setState] = useState<AuthState>({ kind: "checking" });
+  const [manual, setManual] = useState("");
+  const attempt = (token: string) => {
+    setState({ kind: "checking" });
+    auth.signIn(token).then(onDone, () => setState({ kind: "failed" }));
+  };
+  useEffect(() => {
+    const token = takeTokenFromUrl(window.location, (url) => window.history.replaceState(null, "", url));
+    if (token) auth.signIn(token).then(onDone, () => setState({ kind: "failed" }));
+    else void Promise.resolve().then(() => setState({ kind: "missing" }));
+  }, [auth, onDone]);
+  return (
+    <main className="vol-page">
+      <h1>{t("signin.title")}</h1>
+      {state.kind === "checking" && <p role="status">{t("signin.checking")}</p>}
+      {state.kind === "missing" && <p>{t("signin.missing")}</p>}
+      {state.kind === "failed" && <p className="gm-error" role="alert">{t("signin.failed")}</p>}
+      {state.kind !== "checking" && (
+        <form onSubmit={(e) => { e.preventDefault(); if (manual.trim()) attempt(manual.trim()); }}>
+          <label className="vol-field">
+            <span>{t("signin.manual")}</span>
+            <input className="vol-input" value={manual} onChange={(e) => setManual(e.target.value)} autoComplete="one-time-code" />
+          </label>
+          <button type="submit" className="gm-btn gm-primary vol-big" disabled={!manual.trim()}>{t("signin.submit")}</button>
+        </form>
+      )}
+    </main>
+  );
+}
+
+export function App({ auth, client, subscribe, demoOffer }: AppProps) {
+  const [session, setSession] = useState<Session | null>(auth.current());
+  return (
+    <>
+      {auth.mocked && <DemoBanner>{t("demo.banner")}</DemoBanner>}
+      {session ? <Signed client={client} subscribe={subscribe} demoOffer={auth.mocked ? demoOffer : undefined} /> : <SignIn auth={auth} onDone={setSession} />}
+    </>
+  );
+}
+
+function Signed({ client, subscribe, demoOffer }: Pick<AppProps, "client" | "subscribe" | "demoOffer">) {
+  const v = useVolunteer(client, subscribe);
+  const [now, setNow] = useState(() => Date.now());
+  const [travel, setTravel] = useState<TravelMode>("TWO_WHEELER");
+  const [pos, setPos] = useState<{ point: GeoPoint; source: PositionSource } | null>(null);
+  useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
+
+  if (!v.me) return <main className="vol-page"><p role="status">{v.error ? t("common.error", { message: v.error }) : t("common.loading")}</p></main>;
+  const { volunteer, activeCase } = v.me;
+  const onPosition = (p: GeoPoint, source: PositionSource, accuracyM?: number) => {
+    setPos({ point: p, source });
+    if (volunteer.onDuty) void v.updatePosition(p, source, accuracyM);
+  };
+  const sorted = [...v.offers].sort((a, b) => Number(["accepted", "passed"].includes(a.status)) - Number(["accepted", "passed"].includes(b.status)));
+  return (
+    <main className="vol-page">
+      <h1>{t("app.title")}</h1>
+      {v.error && <p className="gm-error" role="alert">{t("common.error", { message: v.error })}</p>}
+
+      <section className="vol-card" aria-labelledby="duty-h">
+        <div className="vol-row">
+          <h2 id="duty-h">{volunteer.onDuty ? t("duty.on") : t("duty.off")}</h2>
+          <button type="button" role="switch" aria-checked={volunteer.onDuty} aria-label={t("duty.toggle")}
+            className={`vol-switch${volunteer.onDuty ? " vol-switch-on" : ""}`}
+            onClick={() => void v.setDuty(!volunteer.onDuty, pos?.point, travel)}><span /></button>
+        </div>
+        <p className="gm-meta">{t("duty.help")}</p>
+        <label className="vol-field">
+          <span className="gm-meta">{t("travel.label")}</span>
+          <select className="vol-select" value={travel} onChange={(e) => setTravel(e.target.value as TravelMode)} disabled={volunteer.onDuty}>
+            {(["WALKING", "TWO_WHEELER", "CAR"] as const).map((m) => <option key={m} value={m}>{t(`travel.${m}`)}</option>)}
+          </select>
+        </label>
+      </section>
+
+      {v.doneRef && !activeCase && (
+        <p className="vol-result vol-result-accepted" role="status">{t("task.done", { ref: v.doneRef })} <button type="button" className="gm-btn" onClick={v.clearDone}>{t("offer.dismiss")}</button></p>
+      )}
+
+      {activeCase ? (
+        <ActiveTask task={activeCase} bag={volunteer.bag} onReached={() => void v.markReached(activeCase.caseId)}
+          onRelease={() => void v.release(activeCase.caseId)}
+          onSave={(codes, extra) => void v.recordOutcome(activeCase.caseId, activeCase.caseRef, codes, extra)} />
+      ) : (
+        <section aria-labelledby="offers-h">
+          <h2 id="offers-h">{t("offers.title")}</h2>
+          {sorted.length === 0 && <p className="gm-meta">{t(volunteer.onDuty ? "offers.none" : "offers.offDuty")}</p>}
+          {sorted.map((o) => (
+            <OfferCard key={o.offer.offerId} ui={o} now={now}
+              onRespond={(accept, reason) => void v.respond(o.offer.offerId, accept, reason)} onDismiss={() => v.dismiss(o.offer.offerId)} />
+          ))}
+          {demoOffer && volunteer.onDuty && (
+            <p><button type="button" className="gm-btn vol-big" onClick={demoOffer}>{t("demo.sendOffer")}</button><span className="gm-meta"> {t("demo.script")}</span></p>
+          )}
+        </section>
+      )}
+
+      <Bag bag={volunteer.bag} />
+      <PositionPanel volunteer={volunteer} pending={pos} onPosition={onPosition} />
+    </main>
+  );
+}
