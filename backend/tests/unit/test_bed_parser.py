@@ -1,0 +1,60 @@
+from unittest.mock import Mock
+
+import pytest
+
+from evals.beds import evaluate
+from garmahat.domain.bed_parser import Count, Estimate, parse_beds, parse_rules
+from garmahat.llm import StubLlmClient
+
+
+@pytest.mark.parametrize(
+    ("text", "n"),
+    [
+        ("३२", 32),
+        ("चौंतीस बिस्तर खाली हैं।", 34),
+        ("अड़तालीस", 48),
+        ("pachaas", 50),
+        ("सात और आ सकते हैं", 7),
+        ("do aur aa sakte hain", 2),
+        ("ten more can come", 10),
+        ("Forty-two free", 42),
+        ("0", 0),
+        ("bhar gaya", 0),
+        ("कहीं नहीं", None),
+        ("do din se", None),
+        ("दो दिन से खाली", None),
+        ("not full", None),
+        ("3 or 4 free", None),
+        ("full 2 free", None),
+        ("-2 free", None),
+        ("2.5", None),
+        ("५१", None),
+        ("5 free out of 6", None),
+    ],
+)
+def test_rules(text: str, n: int | None) -> None:
+    assert parse_rules(text, 50) == (Count(n, 1.0, "rules") if n is not None else None)
+
+
+@pytest.mark.parametrize(
+    ("n", "confidence", "accepted"),
+    [(5, 0.7, True), (0, 1, True), (2, 0.69, False), (-1, 1, False), (6, 1, False)],
+)
+def test_agent(n: int, confidence: float, accepted: bool) -> None:
+    client = Mock()
+    assert parse_beds("full", 5, 1, client) == Count(0, 1, "rules")
+    client.extract.assert_not_called()
+    client.extract.return_value.output = Estimate(
+        free_beds=n, confidence=confidence, interpretation="test"
+    )
+    result = parse_beds("unclear", 5, 1, client)
+    assert result == (Count(n, confidence, "agent") if accepted else None)
+    task, _, content, *_ = client.extract.call_args.args
+    assert task == "bed_parser" and content == {"text": "unclear", "capacity": 5, "last_count": 1}
+    client.extract.side_effect = TimeoutError
+    assert parse_beds("unclear", 5, 1, client) is None
+
+
+def test_stub_and_offline_gate() -> None:
+    assert StubLlmClient().extract("bed_parser", "", {}, Estimate, 1).output.free_beds is None
+    assert evaluate()
