@@ -348,6 +348,7 @@ input SimMessageInput { phoneId: ID! id: ID! direction: String! kind: String! pa
 
 type Query {
   simPhones: [SimPhone!]!
+  simMediaUrl(phoneId: ID!, mediaKey: String!): AWSJSON @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
   simThread(phoneId: ID!, limit: Int): [SimMessage!]!
   openCases(cityId: ID!, mode: Mode!): [CaseSummary!]! @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
   case(id: ID, shortRef: String): Case @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])

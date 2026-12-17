@@ -9,6 +9,11 @@ export const SIM_THREAD_QUERY = /* GraphQL */ `
     simThread(phoneId: $phoneId, limit: $limit) { phoneId id direction kind payload at }
   }
 `;
+export const SIM_MEDIA_URL_QUERY = /* GraphQL */ `
+  query SimMediaUrl($phoneId: ID!, $mediaKey: String!) {
+    simMediaUrl(phoneId: $phoneId, mediaKey: $mediaKey)
+  }
+`;
 export const SIM_SEND_MUTATION = /* GraphQL */ `
   mutation SimSend($input: SimSendInput!) { simSend(input: $input) { phoneId id direction kind payload at } }
 `;
@@ -40,7 +45,10 @@ export interface SimClientOptions {
 
 interface GqlResponse<T> { data?: T; errors?: { message: string }[] }
 
+export interface SimMediaUrl { url: string; expiresAt: string }
+
 export class SimClient {
+  private readonly mediaUrls = new Map<string, { result: Promise<SimMediaUrl>; expiry: number }>();
   private readonly endpoint: string;
   private readonly fetchImpl: typeof fetch;
   private subscribeFn: SubscribeFn | undefined;
@@ -76,6 +84,32 @@ export class SimClient {
   async simThread(phoneId: string, limit = 100): Promise<SimMessage[]> {
     return (await this.request<{ simThread: SimMessage[] }>(SIM_THREAD_QUERY, { phoneId, limit })).simThread;
   }
+  simMediaUrl(phoneId: string, mediaKey: string): Promise<SimMediaUrl> {
+    const key = JSON.stringify([phoneId, mediaKey]);
+    const cached = this.mediaUrls.get(key);
+    if (cached && cached.expiry > Date.now()) return cached.result;
+
+    const entry = {
+      expiry: Infinity,
+      result: this.request<{ simMediaUrl: string | SimMediaUrl }>(SIM_MEDIA_URL_QUERY, { phoneId, mediaKey })
+        .then(({ simMediaUrl: value }) => {
+          const parsed = (typeof value === "string" ? JSON.parse(value) : value) as SimMediaUrl | null;
+          const expiry = Date.parse(parsed?.expiresAt ?? "");
+          if (!parsed?.url || !Number.isFinite(expiry) || expiry <= Date.now()) {
+            throw new Error("simMediaUrl: invalid or expired response");
+          }
+          entry.expiry = expiry;
+          return parsed;
+        })
+        .catch((error: unknown) => {
+          this.mediaUrls.delete(key);
+          throw error;
+        }),
+    };
+    this.mediaUrls.set(key, entry);
+    return entry.result;
+  }
+
   async simSend(input: SimSendInput): Promise<SimMessage> {
     return (await this.request<{ simSend: SimMessage }>(SIM_SEND_MUTATION, { input })).simSend;
   }

@@ -47,6 +47,22 @@ test("simulator API and stream have scoped permissions and expected configuratio
       Action: "sns:Publish", Effect: "Allow", Resource: variables.INBOUND_TOPIC_ARN,
     }]) },
   });
+  template.hasResourceProperties("AWS::AppSync::Resolver", {
+    TypeName: "Query", FieldName: "simMediaUrl", Runtime: { Name: "APPSYNC_JS" },
+    Code: Match.stringLikeRegexp("util\\.unauthorized"),
+  });
+  const signer = template.getResourceId("AWS::Lambda::Function", {
+    Properties: { Handler: "garmahat.handlers.sim_upload_url.handler" },
+  });
+  const signerPolicies = template.findResources("AWS::IAM::Policy", {
+    Properties: { Roles: [{ Ref: functions[signer].Properties.Role["Fn::GetAtt"][0] }] },
+  });
+  const signerGrants = Object.values(signerPolicies).flatMap(p => p.Properties.PolicyDocument.Statement);
+  const reads = signerGrants.filter(s => [s.Action].flat().includes("s3:GetObject"));
+  expect(reads).toHaveLength(1);
+  expect(reads[0].Resource).toHaveLength(2);
+  expect(JSON.stringify(reads[0].Resource[0])).toContain("/sim-media/*");
+  expect(JSON.stringify(reads[0].Resource[1])).toContain("/out/*");
   const publisher = template.getResourceId("AWS::Lambda::Function", {
     Properties: { Handler: "garmahat.handlers.rt_publisher.handler" },
   });

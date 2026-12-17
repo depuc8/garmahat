@@ -1,7 +1,9 @@
-"""Presign simulator media uploads."""
+"""Presign simulator media uploads and playback."""
 
+import json
 import os
 import re
+from datetime import UTC, datetime, timedelta
 from secrets import randbits
 from time import time_ns
 from typing import Any
@@ -9,13 +11,43 @@ from typing import Any
 import boto3
 from botocore.config import Config
 
+from garmahat.services.workflow import repository
+
 MAX_BYTES = 5 * 1024 * 1024
 ULID_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
 
-def handler(event: dict[str, Any], _context: object) -> dict[str, str]:
-    """Return the AWSJSON representation of a signed S3 PUT."""
+def media_url(phone_id: str, key: str) -> dict[str, str] | None:
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", phone_id):
+        return None
+    if re.fullmatch(rf"sim-media/{re.escape(phone_id)}/[{ULID_ALPHABET}]{{26}}", key):
+        bucket = os.environ["SIM_MEDIA_BUCKET"]
+    elif re.fullmatch(r"out/[A-Za-z0-9_-]{1,128}/[A-Z_+]+/(hi|en)-IN\.ogg", key):
+        # Audio-out objects can be shared across channels and phones. Authorize the
+        # exact key against the outbound audio bubble in this phone's thread.
+        if not any(
+            row.get("kind") == "audio"
+            and row.get("direction") == "out"
+            and json.loads(row["payload"]).get("mediaKey") == key
+            for row in repository().query(f"SIMPHONE#{phone_id}", "MSG#")
+        ):
+            return None
+        bucket = os.environ["AUDIO_OUT_BUCKET"]
+    else:
+        return None
+    s3 = boto3.client("s3", config=Config(signature_version="s3v4"))
+    expires_at = datetime.now(UTC) + timedelta(minutes=5)
+    url = s3.generate_presigned_url(
+        "get_object", Params={"Bucket": bucket, "Key": key}, ExpiresIn=300
+    )
+    return {"url": url, "expiresAt": expires_at.isoformat()}
+
+
+def handler(event: dict[str, Any], _context: object) -> dict[str, str] | None:
+    """Return the AWSJSON object for the selected signed S3 operation."""
     args = event["arguments"]
+    if event.get("operation") == "read":
+        return media_url(args["phoneId"], args["mediaKey"])
     phone_id = args["phoneId"]
     content_type = args["contentType"]
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", phone_id):

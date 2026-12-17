@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { SimClient, SimMediaUrl } from "../client";
 import { clampButtons, clampRows, parsePayload } from "../payload";
 import { mediaInfo } from "../media";
 import type { ThreadMessage } from "../thread";
@@ -84,25 +85,49 @@ export function LocationBubble({ lat, lng, name }: { lat: number; lng: number; n
   );
 }
 
-export function AudioBubble({ mediaKey, durationS }: { mediaKey: string; durationS: number }) {
+export function AudioBubble({ mediaKey, durationS, phoneId, client }: {
+  mediaKey: string; durationS: number; phoneId?: string; client?: SimClient;
+}) {
   const info = mediaInfo(mediaKey);
   const [dur, setDur] = useState(durationS);
+  const [remote, setRemote] = useState<SimMediaUrl | null>();
+  const [playbackFailed, setPlaybackFailed] = useState(false);
+  const needsUrl = !info && Boolean(client && phoneId && mediaKey);
+  useEffect(() => {
+    if (!needsUrl || !client || !phoneId) return;
+    let active = true;
+    client.simMediaUrl(phoneId, mediaKey).then(
+      (result) => { if (active) setRemote(result); },
+      () => { if (active) setRemote(null); },
+    );
+    return () => { active = false; };
+  }, [client, phoneId, mediaKey, needsUrl]);
+  const url = info?.url ?? remote?.url;
+  const loading = needsUrl && remote === undefined;
   return (
     <div className="gm-audio">
-      {info ? (
+      {url && !playbackFailed ? (
         // eslint-disable-next-line jsx-a11y/media-has-caption -- voice notes have no caption track
         <audio
           controls
-          src={info.url}
+          src={url}
           preload="metadata"
           aria-label="Voice message"
+          onError={() => {
+            if (!info && remote && Date.parse(remote.expiresAt) <= Date.now() && client && phoneId) {
+              setRemote(undefined);
+              client.simMediaUrl(phoneId, mediaKey).then(setRemote, () => setRemote(null));
+            } else {
+              setPlaybackFailed(true);
+            }
+          }}
           onLoadedMetadata={(e) => {
             const d = e.currentTarget.duration;
             if (!dur && Number.isFinite(d)) setDur(d);
           }}
         />
       ) : (
-        <span className="gm-meta">Audio unavailable (not in this browser session)</span>
+        <span className="gm-meta">{loading ? "Loading audio…" : "Audio unavailable"}</span>
       )}
       <span className="gm-meta">🎤 {formatDuration(dur || info?.durationS || 0)}</span>
     </div>
@@ -118,7 +143,9 @@ export function ImageBubble({ mediaKey }: { mediaKey: string }) {
   );
 }
 
-export function MessageBubble({ message, actions }: { message: ThreadMessage; actions: BubbleActions }) {
+export function MessageBubble({ message, actions, client }: {
+  message: ThreadMessage; actions: BubbleActions; client?: SimClient;
+}) {
   const p = parsePayload(message);
   let content;
   switch (p.kind) {
@@ -127,7 +154,7 @@ export function MessageBubble({ message, actions }: { message: ThreadMessage; ac
     case "interactive_list": content = <ListBubble message={message} body={p.body} button={p.button} rows={p.rows} onTap={actions.onTap} />; break;
     case "location_request": content = <LocationRequestBubble message={message} body={p.body} onShare={actions.onShareLocation} />; break;
     case "location": content = <LocationBubble lat={p.lat} lng={p.lng} name={p.name} />; break;
-    case "audio": content = <AudioBubble mediaKey={p.mediaKey} durationS={p.durationS} />; break;
+    case "audio": content = <AudioBubble key={JSON.stringify([message.phoneId, p.mediaKey])} mediaKey={p.mediaKey} durationS={p.durationS} phoneId={message.phoneId} client={client} />; break;
     case "image": content = <ImageBubble mediaKey={p.mediaKey} />; break;
     case "interactive": content = <TextBubble text={p.title} />; break;
     default: content = <p className="gm-meta">Unsupported message ({message.kind})</p>;

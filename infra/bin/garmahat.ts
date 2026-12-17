@@ -37,7 +37,7 @@ export function createApp(
   });
   const inboundTopic = channels.inboundTopic;
   new ApiStack(app, "Api", {
-    ...props, table: data.coreTable, dataKey, simMediaBucket: data.simMediaBucket, inboundTopic,
+    ...props, table: data.coreTable, dataKey, simMediaBucket: data.simMediaBucket, audioOutBucket: data.audioOutBucket, inboundTopic,
     report: { workflow, phoneHashPepper, mediaBucket: data.mediaBucket, quarantineBucket: data.quarantineBucket,
       origins: reportOrigins, whatsappNumber },
     // Dev has one city; coordinators have no custom:cities claim yet (see PR notes).

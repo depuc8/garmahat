@@ -17,6 +17,7 @@ export interface ApiStackProps extends StackProps {
   readonly table: ddb.ITable;
   readonly dataKey: kms.IKey;
   readonly simMediaBucket: s3.IBucket;
+  readonly audioOutBucket: s3.IBucket;
   readonly inboundTopic: sns.ITopic;
   readonly report: Omit<ReportApiProps, "table" | "dataKey">;
   readonly dashboard: DashboardStatus;
@@ -73,12 +74,21 @@ export class ApiStack extends Stack {
 
     const upload = gmFunction(this, "SimUploadUrl", {
       handler: "garmahat.handlers.sim_upload_url.handler",
-      environment: { SIM_MEDIA_BUCKET: props.simMediaBucket.bucketName },
+      environment: { TABLE_NAME: props.table.tableName, SIM_MEDIA_BUCKET: props.simMediaBucket.bucketName,
+        AUDIO_OUT_BUCKET: props.audioOutBucket.bucketName },
     });
     upload.addToRolePolicy(new iam.PolicyStatement({
       actions: ["s3:PutObject"], resources: [props.simMediaBucket.arnForObjects("sim-media/*")],
     }));
-    props.dataKey.grant(upload, "kms:GenerateDataKey");
+    upload.addToRolePolicy(new iam.PolicyStatement({
+      actions: ["s3:GetObject"],
+      resources: [props.simMediaBucket.arnForObjects("sim-media/*"), props.audioOutBucket.arnForObjects("out/*")],
+    }));
+    upload.addToRolePolicy(new iam.PolicyStatement({
+      actions: ["dynamodb:Query"], resources: [props.table.tableArn],
+      conditions: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["SIMPHONE#*"] } },
+    }));
+    props.dataKey.grant(upload, "kms:GenerateDataKey", "kms:Decrypt");
 
     const tableRole = new iam.Role(this, "SimulatorQueryRole", {
       assumedBy: new iam.ServicePrincipal("appsync.amazonaws.com"),
