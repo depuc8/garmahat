@@ -109,7 +109,8 @@ def test_upload_presigns_type_and_length(
         )
 
     monkeypatch.setattr(sim_upload_url.boto3, "client", local_client)
-    result = json.loads(sim_upload_url.handler(upload_event(content_type), None))
+    result = sim_upload_url.handler(upload_event(content_type), None)
+    assert isinstance(result, dict)  # AWSJSON must not be pre-encoded (double-encoded in AppSync)
     assert re.fullmatch(r"sim-media/fake-reporter/[0-7][0-9A-HJKMNP-TV-Z]{25}", result["key"])
     url = urlsplit(result["url"])
     assert url.path.endswith("/" + result["key"])

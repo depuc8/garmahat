@@ -1,6 +1,5 @@
 """Presign simulator media uploads."""
 
-import json
 import os
 import re
 from secrets import randbits
@@ -14,7 +13,7 @@ MAX_BYTES = 5 * 1024 * 1024
 ULID_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
 
-def handler(event: dict[str, Any], _context: object) -> str:
+def handler(event: dict[str, Any], _context: object) -> dict[str, str]:
     """Return the AWSJSON representation of a signed S3 PUT."""
     args = event["arguments"]
     phone_id = args["phoneId"]
@@ -50,4 +49,5 @@ def handler(event: dict[str, Any], _context: object) -> str:
         },
         ExpiresIn=300,
     )
-    return json.dumps({"url": url, "key": key})
+    # AWSJSON from a Lambda resolver: return the object; a pre-encoded string arrives double-encoded.
+    return {"url": url, "key": key}
