@@ -1,4 +1,4 @@
-import { Template } from "aws-cdk-lib/assertions";
+import { Match, Template } from "aws-cdk-lib/assertions";
 import { expect, test } from "vitest";
 import { createApp } from "../bin/garmahat";
 
@@ -22,6 +22,18 @@ test("Lambda defaults and account concurrency guard", () => {
     Architectures: ["x86_64"],
     TracingConfig: { Mode: "Active" },
     LoggingConfig: { LogFormat: "JSON" },
+  });
+  const weather = core.getResourceId("AWS::Lambda::Function", {
+    Properties: {
+      Handler: "garmahat.jobs.weather.handler",
+      Environment: { Variables: { TABLE_NAME: Match.anyValue() } },
+      ReservedConcurrentExecutions: Match.absent(),
+      VpcConfig: Match.absent(),
+    },
+  });
+  core.hasResourceProperties("AWS::Events::Rule", {
+    ScheduleExpression: "rate(30 minutes)",
+    Targets: Match.arrayWith([{ Arn: { "Fn::GetAtt": [weather, "Arn"] }, Id: Match.anyValue() }]),
   });
   core.hasResourceProperties("AWS::Logs::LogGroup", { RetentionInDays: 30 });
 }, 60000);
