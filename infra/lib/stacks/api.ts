@@ -7,6 +7,7 @@ import {
 import { Construct } from "constructs";
 import { createStaffPool } from "../constructs/api-auth";
 import { attachSimulatorResolvers } from "../constructs/api-resolvers";
+import { DashboardStatus, attachDashboardResolvers, statusEnvironment } from "../constructs/dash-resolvers";
 import { gmFunction } from "../constructs/core-function";
 
 export interface ApiStackProps extends StackProps {
@@ -14,6 +15,7 @@ export interface ApiStackProps extends StackProps {
   readonly dataKey: kms.IKey;
   readonly simMediaBucket: s3.IBucket;
   readonly inboundTopic: sns.ITopic;
+  readonly dashboard: DashboardStatus;
 }
 
 export class ApiStack extends Stack {
@@ -28,6 +30,8 @@ export class ApiStack extends Stack {
         defaultAuthorization: { authorizationType: appsync.AuthorizationType.USER_POOL, userPoolConfig: { userPool } },
         additionalAuthorizationModes: [{ authorizationType: appsync.AuthorizationType.IAM }],
       },
+      // AppSync JS has no config of its own: systemStatus and the report lookup read these.
+      environmentVariables: { ...statusEnvironment(props.dashboard), TABLE_NAME: props.table.tableName },
       xrayEnabled: true,
       logConfig: { fieldLogLevel: appsync.FieldLogLevel.ERROR, excludeVerboseContent: true },
     });
@@ -58,8 +62,10 @@ export class ApiStack extends Stack {
     const tableRole = new iam.Role(this, "SimulatorQueryRole", {
       assumedBy: new iam.ServicePrincipal("appsync.amazonaws.com"),
     });
+    // Read actions only, on the core table and the two indexes the dashboard queries (no wildcards).
     tableRole.addToPolicy(new iam.PolicyStatement({
-      actions: ["dynamodb:Query"], resources: [props.table.tableArn],
+      actions: ["dynamodb:GetItem", "dynamodb:BatchGetItem", "dynamodb:Query", "dynamodb:Scan"],
+      resources: [props.table.tableArn, `${props.table.tableArn}/index/GSI1`, `${props.table.tableArn}/index/GSI2`],
     }));
     // The table uses the customer-managed data key, so resolver reads must decrypt.
     props.dataKey.grant(tableRole, "kms:Decrypt");
@@ -70,18 +76,20 @@ export class ApiStack extends Stack {
       dynamoDbConfig: { awsRegion: this.region, tableName: props.table.tableName },
     });
     tableSource.node.addDependency(tableRole);
+    const local = api.addNoneDataSource("Local");
     attachSimulatorResolvers(
-      this, api, tableSource, api.addNoneDataSource("Local"),
+      this, api, tableSource, local,
       api.addLambdaDataSource("Inject", inject), api.addLambdaDataSource("Upload", upload),
     );
 
+    attachDashboardResolvers(this, api, tableSource, local);
     const publisher = gmFunction(this, "RealtimePublisher", {
       handler: "garmahat.handlers.rt_publisher.handler",
       environment: { APPSYNC_URL: api.graphqlUrl },
       memorySize: 256,
       timeout: Duration.seconds(10),
     });
-    api.grantMutation(publisher, "publishSimMessage");
+    api.grantMutation(publisher, "publishSimMessage", "publishCaseChange", "publishEntityChange");
     props.dataKey.grant(publisher, "kms:Decrypt");
     const streamArn = props.table.tableStreamArn;
     if (!streamArn) throw new Error("The simulator table must have a stream");
@@ -95,9 +103,20 @@ export class ApiStack extends Stack {
       parallelizationFactor: 1,
       batchSize: 10,
       reportBatchItemFailures: true,
-      filters: [lambda.FilterCriteria.filter({
-        eventName: ["INSERT"], dynamodb: { Keys: { SK: { S: [{ prefix: "MSG#" }] } } },
-      })],
+      // Simulator messages, case records and volunteer or shelter records. Filters are ORed.
+      filters: [
+        lambda.FilterCriteria.filter({
+          eventName: ["INSERT"], dynamodb: { Keys: { SK: { S: [{ prefix: "MSG#" }] } } },
+        }),
+        lambda.FilterCriteria.filter({
+          eventName: ["INSERT", "MODIFY", "REMOVE"],
+          dynamodb: { Keys: { PK: { S: [{ prefix: "CASE#" }] }, SK: { S: ["META"] } } },
+        }),
+        lambda.FilterCriteria.filter({
+          eventName: ["INSERT", "MODIFY"],
+          dynamodb: { Keys: { PK: { S: [{ prefix: "VOL#" }, { prefix: "SHELTER#" }] }, SK: { S: ["META"] } } },
+        }),
+      ],
     });
     new CfnOutput(this, "GraphqlUrl", { value: api.graphqlUrl });
   }

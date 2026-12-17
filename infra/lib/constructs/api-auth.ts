@@ -45,7 +45,8 @@ export function createStaffPool(scope: Construct): cognito.UserPool {
   }));
   const user = new CustomResource(scope, "TestBot", {
     serviceToken: bootstrap.functionArn,
-    properties: { UserPoolId: pool.userPoolId, SecretArn: secret.secretArn },
+    // The demo staff user signs in to the dashboard, so it is a coordinator as well as the smoke-test bot.
+    properties: { UserPoolId: pool.userPoolId, SecretArn: secret.secretArn, Groups: ["test-bot", "coordinator"] },
   });
   user.node.addDependency(...groups);
 
