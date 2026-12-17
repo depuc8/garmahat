@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { buildSchema, parse, validate } from "graphql";
 import { setupServer } from "msw/node";
 import {
-  ADD_CASE_NOTE_MUTATION, ASSIGN_CASE_MUTATION, SET_URGENCY_MUTATION, CASE_QUERY, DashboardClient, MAP_SNAPSHOT_QUERY, ON_ALERT_SUBSCRIPTION, ON_CASE_CHANGE_SUBSCRIPTION, OPEN_CASES_QUERY,
+  ADD_CASE_NOTE_MUTATION, PROMPT_BEDS_MUTATION, ASSIGN_CASE_MUTATION, SET_URGENCY_MUTATION, CASE_QUERY, DashboardClient, MAP_SNAPSHOT_QUERY, ON_ALERT_SUBSCRIPTION, ON_CASE_CHANGE_SUBSCRIPTION, OPEN_CASES_QUERY,
   SHELTERS_QUERY, SYSTEM_STATUS_QUERY, VOLUNTEERS_QUERY, type Alert, type CaseChange, type CaseSummary, type OfferState,
 } from "@garmahat/shared";
 import { SEED_CASES, VOLUNTEERS, SHELTERS } from "./dashData";
@@ -28,7 +28,7 @@ describe("dashboard operations vs contracts/graphql/schema.graphql", () => {
   it.each([
     ["OpenCases", OPEN_CASES_QUERY], ["MapSnapshot", MAP_SNAPSHOT_QUERY], ["CaseDetail", CASE_QUERY],
     ["Volunteers", VOLUNTEERS_QUERY], ["Shelters", SHELTERS_QUERY], ["SystemStatus", SYSTEM_STATUS_QUERY],
-    ["AssignCase", ASSIGN_CASE_MUTATION], ["SetUrgency", SET_URGENCY_MUTATION], ["AddCaseNote", ADD_CASE_NOTE_MUTATION],
+    ["AssignCase", ASSIGN_CASE_MUTATION], ["SetUrgency", SET_URGENCY_MUTATION], ["AddCaseNote", ADD_CASE_NOTE_MUTATION], ["PromptBeds", PROMPT_BEDS_MUTATION],
     ["OnCaseChange", ON_CASE_CHANGE_SUBSCRIPTION], ["OnAlert", ON_ALERT_SUBSCRIPTION],
   ])("%s is valid", (_name, doc) => {
     expect(validate(schema, parse(doc)).map((e) => e.message)).toEqual([]);

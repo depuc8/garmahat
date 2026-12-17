@@ -120,6 +120,7 @@ function dashHandlers(gql: GqlLink) {
     findCase(caseId)?.timeline.items.push(e);
     return HttpResponse.json({ data: { addCaseNote: e } });
   }),
+  gql.mutation("PromptBeds", () => HttpResponse.json({ data: { promptBeds: true } })),
   gql.query("Shelters", () => HttpResponse.json({ data: { shelters: SHELTERS } })),
   gql.query("SystemStatus", () => HttpResponse.json({ data: { systemStatus: SYSTEM_STATUS } })),
   ];

@@ -105,6 +105,21 @@ export function useSnapshot(onEscalation?: (ids: string[]) => void): Async<MapSn
     return () => { live = false; clearInterval(t); };
   }, [connected, observe]);
 
+  // Case changes arrive by subscription, shelter bed counts do not: refetch only the shelters
+  // every POLL_MS while the page is visible (the full snapshot is polled above when push is down).
+  useEffect(() => {
+    if (!connected) return;
+    let live = true;
+    const t = setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      dashClient.shelters(CITY).then(
+        (shelters) => { if (live) setState((s) => (s.data ? { ...s, data: { ...s.data, shelters } } : s)); },
+        () => {}, // keep the last counts; the next tick retries
+      );
+    }, POLL_MS);
+    return () => { live = false; clearInterval(t); };
+  }, [connected]);
+
   return { ...state, polling: !connected };
 }
 

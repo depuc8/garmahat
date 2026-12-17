@@ -83,3 +83,7 @@ a { color: var(--accent); }
 .gm-race-caption { margin: 8px 0 0; color: #f0c674; font-size: 13px; }
 .gm-trace summary { cursor: pointer; font-weight: 600; }
 .gm-trace-links { margin: 8px 0; padding-left: 18px; }
+
+.gm-chip { padding: 0 6px; border-radius: 8px; border: 1px solid currentColor; font-size: 0.85em; }
+.gm-chip-fresh { color: #4fd18b; }
+.gm-chip-stale { color: #e0a93b; }

@@ -31,11 +31,11 @@ export const VOLUNTEERS: Volunteer[] = [
 export const SHELTERS: Shelter[] = [
   {
     id: "shelter-gandhi", name: "Gandhi Maidan night shelter", type: "MIXED", point: { lat: 25.6125, lng: 85.1458 },
-    capacity: 40, freeBeds: 12, bedsUpdatedAt: ago(8), fresh: true, openingHours: "18:00-08:00", active: true,
+    capacity: 40, freeBeds: 12, bedsUpdatedAt: ago(8), fresh: true, openingHours: "18:00-08:00", active: true, hasCaretaker: false,
   },
   {
-    id: "shelter-kankarbagh", name: "Kankarbagh women's shelter", type: "WOMEN", point: { lat: 25.5903, lng: 85.1702 },
-    capacity: 24, freeBeds: 0, bedsUpdatedAt: ago(95), fresh: false, openingHours: "18:00-08:00", active: true,
+    id: "shelter-kankarbagh", name: "Danapur Women Night Shelter", type: "WOMEN", point: { lat: 25.5903, lng: 85.1702 },
+    capacity: 24, freeBeds: 0, bedsUpdatedAt: ago(95), fresh: false, openingHours: "18:00-08:00", active: true, hasCaretaker: true,
   },
 ];
 

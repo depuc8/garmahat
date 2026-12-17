@@ -91,6 +91,7 @@ export interface Volunteer {
 export interface Shelter {
   id: string; name: string; type: ShelterType; point: GeoPoint; capacity: number;
   freeBeds: number | null; bedsUpdatedAt: string | null; fresh: boolean; openingHours: string | null; active: boolean;
+  hasCaretaker: boolean;
 }
 export interface CollectionPoint {
   id: string; name: string; point: GeoPoint; hours: string | null; stock: ItemQty[]; reserved: ItemQty[];

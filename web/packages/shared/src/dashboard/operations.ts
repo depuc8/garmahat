@@ -4,7 +4,7 @@
 const CASE_SUMMARY = `id shortRef state urgencyLevel urgencyScore medicalFlag point { lat lng } peopleSummary createdAt escalated assignedVolunteerName flags`;
 const VOLUNTEER = `id name zones travelMode languages vettingStatus optIn drillOptIn active onDuty status channel
   position { lat lng } positionSource positionAt bag { item quantity } activeCaseId assignmentsTonight`;
-const SHELTER = `id name type point { lat lng } capacity freeBeds bedsUpdatedAt fresh openingHours active`;
+const SHELTER = `id name type point { lat lng } capacity freeBeds bedsUpdatedAt fresh openingHours active hasCaretaker`;
 
 export const OPEN_CASES_QUERY = /* GraphQL */ `
   query OpenCases($cityId: ID!, $mode: Mode!) { openCases(cityId: $cityId, mode: $mode) { ${CASE_SUMMARY} } }
@@ -86,6 +86,10 @@ export const ON_ALERT_SUBSCRIPTION = /* GraphQL */ `
   subscription OnAlert($cityId: ID!, $mode: Mode!) {
     onAlert(cityId: $cityId, mode: $mode) { cityId mode id kind caseId message at sound }
   }
+`;
+
+export const PROMPT_BEDS_MUTATION = /* GraphQL */ `
+  mutation PromptBeds($shelterId: ID!) { promptBeds(shelterId: $shelterId) }
 `;
 
 export const ISSUE_VOLUNTEER_LINK_MUTATION = /* GraphQL */ `
