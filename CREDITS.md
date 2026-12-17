@@ -9,7 +9,7 @@ in the same pull request that adds it.
 |---|---|---|
 | react, react-dom | MIT | UI runtime (web) |
 | react-router-dom | MIT | Routing for dashboard |
-| maplibre-gl | BSD-3-Clause | Map rendering for simulator location picker (behind MapView) |
+| maplibre-gl | BSD-3-Clause | Map rendering (behind MapView): simulator location picker and dashboard live map |
 | msw | MIT | Mock Service Worker: GraphQL mocks for simulator |
 | graphql | MIT | Peer dependency of msw GraphQL handlers |
 | vite, @vitejs/plugin-react | MIT | Web build/dev server |
@@ -24,7 +24,6 @@ in the same pull request that adds it.
 
 | Name | Licence / terms | Purpose |
 |---|---|---|
-| MapLibre demo style (demotiles.maplibre.org) | Free demo style, Natural Earth public-domain data | Placeholder basemap for simulator v0; replace with Amazon Location |
 | Open-Meteo | CC BY 4.0 data | Patna zone weather forecasts |
 
 ## Fonts, icons and assets

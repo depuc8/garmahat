@@ -1,9 +1,9 @@
 import { http, HttpResponse } from "msw";
 import { graphql } from "msw/graphql";
-import { mediaInfo, type SimMessage, type SimSendInput } from "@garmahat/shared";
+import { mediaInfo, type Case, type SimMessage, type SimSendInput } from "@garmahat/shared";
 import { SIM_PHONES } from "./data";
 import { SHELTERS, SYSTEM_STATUS, VOLUNTEERS, summarize } from "./dashData";
-import { allCases, findCase, isOpen } from "./dashStore";
+import { allCases, findCase, isOpen, transition } from "./dashStore";
 import { append, nextId, publish, thread } from "./store";
 
 export const REPLY_DELAY_MS = 800;
@@ -92,6 +92,27 @@ function dashHandlers(gql: GqlLink) {
   gql.query("Volunteers", ({ variables }) => {
     const { onDutyOnly } = variables as { onDutyOnly?: boolean };
     return HttpResponse.json({ data: { volunteers: VOLUNTEERS.filter((v) => !onDutyOnly || v.onDuty) } });
+  }),
+  gql.mutation("AssignCase", ({ variables }) => {
+    const { caseId, volunteerId, reason } = variables as { caseId: string; volunteerId: string; reason: string };
+    const v = VOLUNTEERS.find((x) => x.id === volunteerId);
+    transition(caseId, "ASSIGNED", v?.name ?? "coordinator", reason);
+    return HttpResponse.json({ data: { assignCase: findCase(caseId) ?? null } });
+  }),
+  gql.mutation("SetUrgency", ({ variables }) => {
+    const { caseId, level, reason } = variables as { caseId: string; level: Case["urgencyLevel"]; reason: string };
+    const c = findCase(caseId);
+    if (c) {
+      c.urgencyLevel = level;
+      c.timeline.items.push({ at: new Date().toISOString(), actor: "coordinator", action: `Urgency set to ${level}`, fromState: null, toState: null, reason, details: null });
+    }
+    return HttpResponse.json({ data: { setUrgency: c ?? null } });
+  }),
+  gql.mutation("AddCaseNote", ({ variables }) => {
+    const { caseId, note } = variables as { caseId: string; note: string };
+    const e = { at: new Date().toISOString(), actor: "coordinator", action: "Note", fromState: null, toState: null, reason: note, details: null };
+    findCase(caseId)?.timeline.items.push(e);
+    return HttpResponse.json({ data: { addCaseNote: e } });
   }),
   gql.query("Shelters", () => HttpResponse.json({ data: { shelters: SHELTERS } })),
   gql.query("SystemStatus", () => HttpResponse.json({ data: { systemStatus: SYSTEM_STATUS } })),

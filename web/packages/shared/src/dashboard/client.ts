@@ -1,16 +1,25 @@
 import {
+  ADD_CASE_NOTE_MUTATION, ASSIGN_CASE_MUTATION, SET_URGENCY_MUTATION,
   CASE_QUERY, MAP_SNAPSHOT_QUERY, OPEN_CASES_QUERY, SHELTERS_QUERY, SYSTEM_STATUS_QUERY, VOLUNTEERS_QUERY,
 } from "./operations";
-import type { Alert, Case, CaseChange, CaseSummary, MapSnapshot, Mode, Shelter, SystemStatus, Volunteer } from "./types";
+import type {
+  Alert, Case, CaseChange, CaseSummary, MapSnapshot, Mode, Shelter, SystemStatus, TimelineEvent, UrgencyLevel, Volunteer,
+} from "./types";
 
 /** Subscription transport. AppSync websocket lands later; mocks install their own. */
 export interface DashboardSubscribe {
   caseChanges(cityId: string, mode: Mode, cb: (c: CaseChange) => void): () => void;
   alerts(cityId: string, mode: Mode, cb: (a: Alert) => void): () => void;
+  /** Optional: reports whether the push channel is up. The UI polls every 10 s while it is down. */
+  onConnection?(cb: (connected: boolean) => void): () => void;
 }
+
+/** Transport for queries and mutations. Default: fetch POST to `endpoint` (MSW in mock mode). Live: Amplify. */
+export type DashboardRequest = <T>(query: string, variables: Record<string, unknown>) => Promise<T>;
 
 export interface DashboardClientOptions {
   endpoint?: string;
+  request?: DashboardRequest;
   fetchImpl?: typeof fetch;
   subscribe?: DashboardSubscribe;
 }
@@ -26,9 +35,13 @@ export class DashboardClient {
     this.endpoint = opts.endpoint ?? "/graphql";
     this.fetchImpl = opts.fetchImpl ?? ((...a) => fetch(...a));
     this.transport = opts.subscribe;
+    this.custom = opts.request;
   }
 
+  private readonly custom: DashboardRequest | undefined;
+
   private async request<T>(query: string, variables: Record<string, unknown>): Promise<T> {
+    if (this.custom) return this.custom<T>(query, variables);
     const res = await this.fetchImpl(this.endpoint, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -57,6 +70,19 @@ export class DashboardClient {
   }
   async systemStatus(cityId: string): Promise<SystemStatus> {
     return (await this.request<{ systemStatus: SystemStatus }>(SYSTEM_STATUS_QUERY, { cityId })).systemStatus;
+  }
+  async assignCase(caseId: string, volunteerId: string, reason: string): Promise<Case | null> {
+    return (await this.request<{ assignCase: Case | null }>(ASSIGN_CASE_MUTATION, { caseId, volunteerId, reason })).assignCase;
+  }
+  async setUrgency(caseId: string, level: UrgencyLevel, reason: string): Promise<Case | null> {
+    return (await this.request<{ setUrgency: Case | null }>(SET_URGENCY_MUTATION, { caseId, level, reason })).setUrgency;
+  }
+  async addCaseNote(caseId: string, note: string): Promise<TimelineEvent | null> {
+    return (await this.request<{ addCaseNote: TimelineEvent | null }>(ADD_CASE_NOTE_MUTATION, { caseId, note })).addCaseNote;
+  }
+  /** Subscribe to push-channel health. No-op when the transport does not report it. */
+  onConnection(cb: (connected: boolean) => void): () => void {
+    return this.transport?.onConnection?.(cb) ?? (() => {});
   }
   onCaseChange(cityId: string, mode: Mode, cb: (c: CaseChange) => void): () => void {
     if (!this.transport) throw new Error("onCaseChange: no subscription transport configured");

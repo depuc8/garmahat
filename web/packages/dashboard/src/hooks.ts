@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Alert, CaseSummary, MapSnapshot, SystemStatus } from "@garmahat/shared";
+import { escalatedIds, newEscalations, type Alert, type MapSnapshot, type CaseSummary, type SystemStatus } from "@garmahat/shared";
 import { CITY, MODE, dashClient } from "./client";
 
 export interface Async<T> { data: T | null; error: string | null }
 
-/** Beep for escalations. Best effort: browsers may block audio before the first user gesture. */
+/** Beep for escalations. Best effort: only ever called after the user switched sound on (a user gesture). */
 export function playEscalationSound(): void {
   try {
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -24,29 +24,43 @@ export function playEscalationSound(): void {
   }
 }
 
+export const POLL_MS = 10_000;
+
 export function useSystemStatus(): Async<SystemStatus> {
   const [state, setState] = useState<Async<SystemStatus>>({ data: null, error: null });
   useEffect(() => {
-    dashClient.systemStatus(CITY).then((data) => setState({ data, error: null }), (e: unknown) => setState({ data: null, error: String(e) }));
+    const load = () => dashClient.systemStatus(CITY).then((data) => setState({ data, error: null }), (e: unknown) => setState((s) => ({ data: s.data, error: String(e) })));
+    void load();
+    const t = setInterval(() => void load(), 60_000);
+    return () => clearInterval(t);
   }, []);
   return state;
 }
 
-/** Latest alerts (newest first). Plays the escalation sound for alerts with sound=true unless muted. */
-export function useAlerts(muted: boolean): Alert[] {
+/** Latest alerts (newest first) for the banner. The sound is driven by escalations seen in the snapshot, not here. */
+export function useAlerts(): Alert[] {
   const [alerts, setAlerts] = useState<Alert[]>([]);
-  const mutedRef = useRef(muted);
-  useEffect(() => { mutedRef.current = muted; });
-  useEffect(() => dashClient.onAlert(CITY, MODE, (a) => {
-    setAlerts((prev) => [a, ...prev].slice(0, 5));
-    if (a.sound && !mutedRef.current) playEscalationSound();
-  }), []);
+  useEffect(() => dashClient.onAlert(CITY, MODE, (a) => setAlerts((prev) => [a, ...prev].slice(0, 5))), []);
   return alerts;
 }
 
-/** Map snapshot kept live by onCaseChange. A removed case leaves the list. */
-export function useSnapshot(): Async<MapSnapshot> {
+/**
+ * Map snapshot kept live by onCaseChange; re-fetched every 10 s while the push channel is down (polling fallback).
+ * `onEscalation` fires once per case that becomes escalated after the first load.
+ */
+export function useSnapshot(onEscalation?: (ids: string[]) => void): Async<MapSnapshot> & { polling: boolean } {
   const [state, setState] = useState<Async<MapSnapshot>>({ data: null, error: null });
+  const [connected, setConnected] = useState(true);
+  const seen = useRef<Set<string> | null>(null);
+  const cb = useRef(onEscalation);
+  useEffect(() => { cb.current = onEscalation; });
+
+  const observe = useCallback((cases: CaseSummary[]) => {
+    const fresh = newEscalations(seen.current, cases);
+    seen.current = escalatedIds(cases);
+    if (fresh.length) cb.current?.(fresh);
+  }, []);
+
   useEffect(() => {
     let live = true;
     const offs = dashClient.onCaseChange(CITY, MODE, (change) => {
@@ -54,16 +68,39 @@ export function useSnapshot(): Async<MapSnapshot> {
       setState((s) => {
         if (!s.data) return s;
         const others = s.data.cases.filter((c) => c.id !== change.caseId);
-        return { ...s, data: { ...s.data, cases: change.removed ? others : [...others, summary] } };
+        const cases = change.removed ? others : [...others, summary];
+        queueMicrotask(() => observe(cases));
+        return { ...s, data: { ...s.data, cases } };
       });
     });
+    const offConn = dashClient.onConnection(setConnected);
     dashClient.mapSnapshot(CITY, MODE).then(
-      (snap) => live && setState((s) => ({ data: s.data ? { ...snap, cases: mergeNewer(snap.cases, s.data.cases) } : snap, error: null })),
-      (e: unknown) => live && setState({ data: null, error: String(e) }),
+      (snap) => {
+        if (!live) return;
+        setState((s) => {
+          const cases = s.data ? mergeNewer(snap.cases, s.data.cases) : snap.cases;
+          queueMicrotask(() => observe(cases));
+          return { data: { ...snap, cases }, error: null };
+        });
+      },
+      (e: unknown) => live && setState((s) => ({ data: s.data, error: String(e) })),
     );
-    return () => { live = false; offs(); };
-  }, []);
-  return state;
+    return () => { live = false; offs(); offConn(); };
+  }, [observe]);
+
+  useEffect(() => {
+    if (connected) return;
+    let live = true;
+    const t = setInterval(() => {
+      dashClient.mapSnapshot(CITY, MODE).then(
+        (snap) => { if (live) { setState({ data: snap, error: null }); observe(snap.cases); } },
+        (e: unknown) => live && setState((s) => ({ data: s.data, error: String(e) })),
+      );
+    }, POLL_MS);
+    return () => { live = false; clearInterval(t); };
+  }, [connected, observe]);
+
+  return { ...state, polling: !connected };
 }
 
 // A change that arrived while the snapshot was loading is newer than the snapshot.
@@ -73,8 +110,9 @@ function mergeNewer(snap: CaseSummary[], live: CaseSummary[]): CaseSummary[] {
   return [...byId.values()];
 }
 
-export function useMuted(): [boolean, () => void] {
-  const [muted, setMuted] = useState(() => localStorage.getItem("gm-muted") === "1");
-  const toggle = useCallback(() => setMuted((m) => { localStorage.setItem("gm-muted", m ? "0" : "1"); return !m; }), []);
-  return [muted, toggle];
+/** Escalation sound is OFF until the user switches it on (a click also unlocks browser audio). Not persisted. */
+export function useSound(): [boolean, () => void] {
+  const [on, setOn] = useState(false);
+  const toggle = useCallback(() => { if (!on) playEscalationSound(); setOn(!on); }, [on]);
+  return [on, toggle];
 }
