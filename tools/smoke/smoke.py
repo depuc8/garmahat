@@ -38,7 +38,14 @@ def run_smoke(
     previous = {message["id"] for message in graphql(THREAD, phone, 10)["simThread"]}
     sent = graphql(
         SEND,
-        {"input": {**phone, "kind": "text", "text": "help", "clientRequestId": str(uuid4())}},
+        {
+            "input": {
+                **phone,
+                "kind": "text",
+                "text": "another one: smoke test",
+                "clientRequestId": str(uuid4()),
+            }
+        },
         10,
     )["simSend"]
     if not sent:
