@@ -88,6 +88,7 @@ export function shelterOf(item, env) {
     fresh: age !== null && age <= FRESH_BEDS_MS,
     openingHours: item.openingHours ?? null,
     active: item.active ?? false,
+    hasCaretaker: Boolean(item.caretakerParty),
   };
 }
 

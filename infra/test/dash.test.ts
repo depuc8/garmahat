@@ -133,6 +133,8 @@ test("shelter freshness and systemStatus weather age", () => {
   expect(map.shelterList([shelter, { ...shelter, location: undefined }], env)).toHaveLength(1);
   expect(map.shelterOf(shelter, env).fresh).toBe(false);
   expect(map.shelterOf({ ...shelter, bedsUpdatedAt: "2026-12-17T18:00:00Z" }, env).fresh).toBe(true);
+  expect(map.shelterOf(shelter, env).hasCaretaker).toBe(false);
+  expect(map.shelterOf({ ...shelter, caretakerParty: { id: "p1" } }, env).hasCaretaker).toBe(true);
   const vars = { TIMER_SCALE: "1", TESTING_MODE: "false", WHATSAPP_CHANNEL: "sim", MODEL_ID: "stub-llm/1.0" };
   expect(map.systemStatus([{ fetchedAt: "2026-12-17T19:30:00Z" }, { fetchedAt: "2026-12-17T19:15:00Z" }], { timerScale: 0.1 }, vars, env)).toEqual({
     timerScale: 0.1, testingMode: false, whatsappChannel: "sim", modelId: "stub-llm/1.0", weatherAgeMinutes: 30,
