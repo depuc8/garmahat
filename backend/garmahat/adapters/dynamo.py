@@ -7,7 +7,7 @@ from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 from botocore.client import BaseClient
 
 from garmahat.domain.entities import Case
-from garmahat.testing.clock import FakeClock
+from garmahat.testing.clock import Clock
 
 
 class ConditionFailed(Exception):
@@ -19,7 +19,7 @@ def encode(fields: dict) -> dict:
 
 
 class CaseRepository:
-    def __init__(self, client: BaseClient, table: str, clock: FakeClock) -> None:
+    def __init__(self, client: BaseClient, table: str, clock: Clock) -> None:
         self.client, self.table, self.clock = client, table, clock
 
     def read(self, case_id: str, sk: str = "META") -> dict:
@@ -87,4 +87,4 @@ class CaseRepository:
                     raise ConditionFailed(codes.index("ConditionalCheckFailed")) from exc
                 if attempt == 3 or "TransactionConflict" not in codes:
                     raise
-                self.clock.advance(uniform(0.02, 0.08))
+                self.clock.sleep(uniform(0.02, 0.08))

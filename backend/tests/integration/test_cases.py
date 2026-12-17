@@ -57,7 +57,7 @@ def test_race(service: CaseService) -> None:
         results = [pool.submit(service.transition, case, event(n), "DISPATCHING") for n in (2, 3)]
     assert sum(isinstance(r.exception(), ConditionFailed) for r in results) == 1
     winner = next(i for i, r in enumerate(results, 2) if not r.exception())
-    repo.clock.advance(601)
+    repo.clock.sleep(601)
     updated = service.transition(case, event(winner), "DISPATCHING")
     assert (updated.version, updated.event_seq, updated.state) == (2, 2, "DISPATCHING")
     assert service.transition(updated, event(4)).event_seq == 3
@@ -85,7 +85,7 @@ def test_closing(service: CaseService) -> None:
     assert merged.merged_into == "b" and merged.closed_at
     b = service.repo.get("b")
     assert b.reporter_count == b.event_seq == 2
-    service.repo.clock.advance(600.1)
+    service.repo.clock.sleep(600.1)
     with pytest.raises(ConditionFailed):
         service.transition(b, event(4, "reporter"), "CANCELLED")
     closed = service.transition(b, event(5, "coordinator"), "CANCELLED", reason="FALSE_REPORT")
@@ -116,10 +116,27 @@ def test_resolve_and_reopen(service: CaseService, seconds: float) -> None:
         case, event(5, "coordinator"), "RESOLVED", outcome=outcome, related=related
     )
     assert closed.closed_at and closed.outcomes == ["NOT_FOUND"]
-    repo.clock.advance(seconds)
+    repo.clock.sleep(seconds)
     if seconds == 21600:
         with pytest.raises(ConditionFailed):
             service.transition(closed, event(6, "coordinator"), "DISPATCHING")
         return
     reopened = service.transition(closed, event(6, "coordinator"), "DISPATCHING")
     assert reopened.dispatch_epoch == 2 and not reopened.closed_at
+
+
+@pytest.mark.parametrize("target", ["ASSIGNED", "DISPATCHING"])
+def test_queue_rank(service: CaseService, target: str) -> None:
+    repo = service.repo
+    case = service.create("q", event(1), night=NIGHT)
+    row = repo.read("q")
+    created = row["createdAt"]
+    assert row["queueRank"] == 2 and row["GSI1SK"] == f"2#{created}"
+    repo.clock.sleep(60)
+    case = service.transition(case, event(2), "DISPATCHING")
+    repo.commit(repo.update(case, {"state": case.state, "queueRank": 3, "GSI1SK": f"3#{created}"}))
+    case = service.transition(repo.get("q"), event(3), "ESCALATED")
+    assert case.queue_rank == 3 and repo.read("q")["GSI1SK"] == f"0#{created}"
+    related = (repo.put("companion", target),) if target == "ASSIGNED" else ()
+    service.transition(case, event(4, "coordinator"), target, volunteer_id="v1", related=related)
+    assert repo.read("q")["GSI1SK"] == f"3#{created}"

@@ -17,6 +17,7 @@ class Case(BaseModel):
     city_id: str | None = None
     mode: Literal["real", "drill"]
     state: str = "NEW"
+    queue_rank: Literal[1, 2, 3, 4] = 2
     version: int = 1
     event_seq: int = 1
     dispatch_epoch: int = 1

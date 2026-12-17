@@ -50,7 +50,7 @@ class CaseService:
         item = case.model_dump(by_alias=True, mode="json", exclude_none=True)
         at = item["createdAt"] = stamp(case.created_at)
         if case.city_id:
-            item.update(GSI1PK=f"OPEN#{case.city_id}", GSI1SK=f"2#{at}")
+            item.update(GSI1PK=f"OPEN#{case.city_id}", GSI1SK=f"{case.queue_rank}#{at}")
             item.update(GSI3PK=f"NIGHT#{case.city_id}#{night}", GSI3SK=at)
         writes = self._event(case, event, at, "NEW", fromState=None)
         writes.append(self.repo.put(f"REF#{case.short_ref}", caseId=case_id))
@@ -137,9 +137,7 @@ class CaseService:
                 params[":cut"] = stamp(now - timedelta(hours=6))
                 changes.update(reopenedAt=at, closedAt=None)
                 if case.city_id:
-                    changes.update(
-                        GSI1PK=f"OPEN#{case.city_id}", GSI1SK=f"2#{stamp(case.created_at)}"
-                    )
+                    changes.update(GSI1PK=f"OPEN#{case.city_id}")
         elif target == "ESCALATED":
             changes.update(escalatedAt=at)
         elif target == "ASSIGNED":
@@ -148,6 +146,9 @@ class CaseService:
                 raise ValueError("missing volunteer")
             changes.update(activeAssignment=case.dispatch_epoch, assignedVolunteerId=vol)
             changes.update(unassignedSince=None)
+        if case.city_id and target in ("DISPATCHING", "ASSIGNED", "ESCALATED"):
+            rank = 0 if target == "ESCALATED" else case.queue_rank
+            changes.update(GSI1SK=f"{rank}#{stamp(case.created_at)}")
         writes.append(self.repo.update(case, changes, guard, **params))
         events = self._event(case, event, at, changes["state"], fromState=case.state, reason=reason)
         return self._apply(case.case_id, [*events, *writes, *related])

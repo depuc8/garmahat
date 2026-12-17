@@ -17,6 +17,7 @@ RULES = {
     ("NEW", "DISPATCHING"): Rule("system", "triage", "critical or no question", "dispatch"),
     ("NEEDS_INFO", "DISPATCHING"): Rule("system", "answer or timeout", "triaged", "dispatch"),
     ("DISPATCHING", "ESCALATED"): Rule("system", "round", "limit or no candidates", "escalate"),
+    ("ESCALATED", "DISPATCHING"): Rule("coordinator", "redispatch", "unassigned", "dispatch"),
     ("ASSIGNED", "ON_SITE"): Rule("volunteer", "reached or can't find", "assigned", "reach"),
     ("ON_SITE", "RESOLVED"): Rule("volunteer coordinator", "outcome", "codes", "close"),
     ("RESOLVED", "DISPATCHING"): Rule("coordinator", "reopen", "within 6h", "new epoch"),
