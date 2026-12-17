@@ -87,14 +87,14 @@ def _tell(repo: CaseRepository, table: Any, meta: dict, key: str) -> None:
             messenger.contact(table, party, "reporter", key, meta["caseId"], params)
 
 
-def _alert(table: Any, meta: dict) -> None:
+def alert(table: Any, meta: dict, kind: str) -> None:
     def publish() -> str:
-        message = {"caseId": meta["caseId"], "caseRef": meta["shortRef"], "kind": "MEDICAL"}
+        message = {"caseId": meta["caseId"], "caseRef": meta["shortRef"], "kind": kind}
         return boto3.client("sns").publish(
             TopicArn=os.environ["ALARM_TOPIC"], Message=json.dumps(message)
         )["MessageId"]
 
-    deliver_once(table, f"ALERT#{meta['caseId']}#MEDICAL", publish)
+    deliver_once(table, f"ALERT#{meta['caseId']}#{kind}", publish)
 
 
 def advise(repo: CaseRepository, table: Any, case: Case, meta: dict) -> Case:
@@ -105,7 +105,7 @@ def advise(repo: CaseRepository, table: Any, case: Case, meta: dict) -> Case:
         if not meta.get("adviceAt"):
             _tell(repo, table, meta, "reporter.emergency_advice")
             if meta["mode"] == "real":
-                _alert(table, meta)
+                alert(table, meta, "MEDICAL")
             changes["adviceAt"] = stamp(repo.clock.now())
         if sorted(found.red) != sorted(meta.get("redFlags", [])):
             LOG.info("triage.red_flag caseId=%s flags=%s", cid, ",".join(found.red))

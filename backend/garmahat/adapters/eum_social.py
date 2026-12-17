@@ -127,6 +127,8 @@ def parse(
 
 def _meta(message: Rendered) -> dict:
     kind, p = message.kind, message.payload
+    if kind == "template":
+        return {"type": "template", "template": p}
     if kind == "text":
         return {"type": "text", "text": {"body": p["text"]}}
     if kind == "audio":

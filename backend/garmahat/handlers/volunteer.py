@@ -4,7 +4,7 @@ from typing import Any
 import boto3
 
 from garmahat.contracts import InboundMessage
-from garmahat.services import messenger, parties, workflow
+from garmahat.services import caretaker, messenger, parties, workflow
 from garmahat.services.conversations import OFFER_ID, REASONS, Conversations
 
 OUTCOME_CODES = {
@@ -62,6 +62,18 @@ def resolve(service: Conversations, event: dict) -> Any:
         raise PermissionError
     args = event["arguments"]
     match event["info"]["fieldName"]:
+        case "promptBeds":
+            if not {"admin", "coordinator", "staff"}.intersection(
+                event["identity"].get("groups") or []
+            ):
+                raise PermissionError
+            return caretaker.prompt(
+                service.repo,
+                service.table,
+                args["shelterId"],
+                event["identity"].get("sub") or vid,
+                event["requestId"],
+            )
         case "pendingOffers":
             return service.pending(vid)
         case "activeCase":

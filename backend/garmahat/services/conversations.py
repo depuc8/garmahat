@@ -11,9 +11,10 @@ from garmahat.adapters.dynamo import CaseRepository, ConditionFailed, encode
 from garmahat.contracts import EventEnvelope, ItemsGivenItem, Outcome
 from garmahat.contracts.claim import Actor
 from garmahat.domain.entities import Case
-from garmahat.services import intake, messenger, outcomes, workflow
+from garmahat.services import dispatch, intake, messenger, outcomes, workflow
 from garmahat.services.case import CaseService, stamp
 from garmahat.services.offers import ClaimOutcome, OfferService, offer_key, parse_offer_id
+from garmahat.services.routing import StraightLineMatrix
 
 REASONS = {"FAR": "too_far", "STOCK": "no_stock", "BUSY": "busy", "OTHER": "other"}
 NOTICES = {
@@ -300,7 +301,9 @@ class Conversations:
             try:
                 quantities = outcomes.reported_items(case, codes, items)
                 shelter = (
-                    outcomes.shelter_details(self.repo, meta, shelter_id)
+                    outcomes.shelter_details(
+                        self.repo, meta, shelter_id or row.get("recommendedShelterId")
+                    )
                     if "TAKEN_TO_SHELTER" in codes
                     else None
                 )
@@ -330,6 +333,27 @@ class Conversations:
                 continue
             meta = self.repo.read(cid)
             break
+        if sid := row.get("recommendedShelterId"):
+            arrival = self.repo.read(cid, "ARRIVAL#" + sid)
+            if arrival.get("state") == "NOTIFIED":
+                site = self.repo.read_item("SHELTER#" + sid)
+                matrix = StraightLineMatrix(dispatch.settings()["speedsMps"])
+                [route] = matrix.routes("walking", [meta["location"]["point"]], site["location"])
+                messenger.contact(
+                    self.table,
+                    site["caretakerParty"],
+                    "caretaker",
+                    "volunteer.arrival",
+                    row["offerId"],
+                    {
+                        "case_id": cid,
+                        "shelter_id": sid,
+                        "shelter": site["name"],
+                        "count": str(arrival["people"]),
+                        "needs": summary(meta)["summary"],
+                        "minutes": minutes(route.seconds),
+                    },
+                )
         self._signal(cid, row["offerId"] + ":resolved")
         self._report(meta, row, "closed")
         return case_view(meta)

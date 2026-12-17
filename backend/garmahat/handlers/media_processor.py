@@ -4,6 +4,7 @@ import json
 import os
 import re
 from contextlib import closing
+from datetime import datetime
 from time import time
 
 import boto3
@@ -16,6 +17,7 @@ from garmahat.adapters.eum_social import EumSocialAdapter
 from garmahat.adapters.sim import SimAdapter
 from garmahat.domain.case_transitions import UNASSIGNED
 from garmahat.domain.entities import Case
+from garmahat.services import caretaker
 from garmahat.services.intake import PHONE
 from garmahat.services.workflow import repository
 
@@ -62,7 +64,13 @@ def transcript(results: dict) -> tuple[str, bool]:
 
 
 def collect(
-    repo: CaseRepository, s3: BaseClient, bucket: str, case: Case, report: dict, *, completed: bool
+    repo: CaseRepository,
+    s3: BaseClient,
+    bucket: str,
+    case: Case | None,
+    report: dict,
+    *,
+    completed: bool,
 ) -> None:
     if "transcriptStatus" in report:
         return
@@ -78,6 +86,20 @@ def collect(
                 raise
         except (ValueError, KeyError, IndexError, TypeError):
             pass  # Malformed output needs the same review as missing output.
+    if case is None:
+        site = repo.read_item("SHELTER#" + report["shelterId"])
+        party = site.get("caretakerParty", {})
+        if party.get("id") == report["caretakerId"] and party.get("channel") == report["channel"]:
+            caretaker.reply(
+                repo,
+                boto3.resource("dynamodb").Table(repo.table),
+                site,
+                rid,
+                text,
+                datetime.fromisoformat(report["sentAt"]),
+                "voice",
+            )
+        return
     changes = {"state": case.state}
     if not text:
         changes["flags"] = sorted({*case.flags, "NEEDS_REVIEW"})
@@ -103,8 +125,8 @@ def handler(event: dict, context: object) -> dict | None:
     try:
         repo = repository()
         cid, rid = event["caseId"], event["reportId"]
-        case = repo.get(cid)
-        if case.dispatch_epoch != event["epoch"] or case.state not in UNASSIGNED:
+        case = None if event["epoch"] == 0 and cid == "beds-" + rid else repo.get(cid)
+        if case and (case.dispatch_epoch != event["epoch"] or case.state not in UNASSIGNED):
             return {"skip": True}
         report = repo.read_item(f"REPORT#{rid}")
         if report.get("caseId") != cid or report.get("kind") != "audio":

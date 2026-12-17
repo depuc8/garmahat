@@ -80,6 +80,14 @@ def repository() -> CaseRepository:
 
 def decision(repo: CaseRepository, event: dict) -> dict:
     cid = event["caseId"]
+    # Caretaker audio uses only the transcription loop, without opening a case.
+    if event["epoch"] == 0 and cid.startswith("beds-"):
+        return {
+            "caseId": cid,
+            "epoch": 0,
+            "reportId": cid[5:],
+            "action": "DONE" if "action" in event else "TRANSCRIBE",
+        }
     case = repo.read(cid)
     if case.get("roundUntil"):
         prefix = f"OFFER#{case['dispatchEpoch']}#{case['round']}#"
