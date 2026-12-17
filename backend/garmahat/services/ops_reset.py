@@ -205,7 +205,7 @@ class OpsReset:
             }
             bag_off = bool(deltas) or (not has_bag and bool(SEED_BAG))
             count = vol.get("activeCount")
-            drift = count != 0 or "activeCaseId" in vol
+            drift = count != 0 or "activeCaseId" in vol or "escortCaseId" in vol
             if not bag_off and not drift:
                 return
             sets, remove, guard = [], [], []
@@ -226,6 +226,10 @@ class OpsReset:
                 else:
                     guard.append("activeCount = :count")
                     values[":count"] = count
+                if "escortCaseId" in vol:
+                    remove.append("escortCaseId")
+                    guard.append("escortCaseId = :escort")
+                    values[":escort"] = vol["escortCaseId"]
                 if "activeCaseId" in vol:
                     remove.append("activeCaseId")
                     guard.append("activeCaseId = :held")
@@ -265,14 +269,28 @@ class OpsReset:
             if "capacity" not in shelter:
                 return
             seeded = seed_free_beds(shelter)
-            if shelter.get("freeBeds") == seeded:
-                return
             now = self.repo.clock.now()
             at = stamp(now)
             guard = "freeBeds = :was" if "freeBeds" in shelter else "attribute_not_exists(freeBeds)"
-            values: dict[str, Any] = {":free": seeded, ":at": at, ":src": "coordinator"}
+            values: dict[str, Any] = {":at": at}
             if "freeBeds" in shelter:
                 values[":was"] = shelter["freeBeds"]
+            if (previous := shelter.get("bedsUpdatedAt")) is not None:
+                guard += " AND bedsUpdatedAt = :previous"
+                values[":previous"] = previous
+            else:
+                guard += " AND attribute_not_exists(bedsUpdatedAt)"
+            if shelter.get("freeBeds") == seeded:
+                if previous == at:
+                    return
+                try:
+                    self.repo.commit(
+                        self._update(pk, "META", "SET bedsUpdatedAt=:at", guard, values)
+                    )
+                except ConditionFailed:
+                    continue
+                return
+            values.update({":free": seeded, ":src": "coordinator"})
             update = BedUpdate(
                 shelter_id=str(shelter.get("id", pk.removeprefix("SHELTER#"))),
                 kind="absolute",

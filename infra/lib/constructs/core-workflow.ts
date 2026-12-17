@@ -76,7 +76,7 @@ export class CoreWorkflow extends Construct {
     const origin = suffix ? "phone-number-id-" + suffix.replace(/^phone-number-id-/, "") : "";
     const media = gmFunction(this, "MediaProcessor", {
       handler: "garmahat.handlers.media_processor.handler", memorySize: 1024, timeout: Duration.seconds(60),
-      environment: { ...environment, MEDIA_BUCKET: voice.media.bucketName, SIM_MEDIA_BUCKET: voice.sim.bucketName,
+      environment: { ...environment, BED_LLM: JSON.stringify(dev.llm), MEDIA_BUCKET: voice.media.bucketName, SIM_MEDIA_BUCKET: voice.sim.bucketName,
         DATA_KEY_ARN: voice.dataKey.keyArn, WHATSAPP_ORIGIN: origin },
     });
     const messenger = gmFunction(this, "VoiceMessenger", {
@@ -92,6 +92,8 @@ export class CoreWorkflow extends Construct {
     grant(media, ["GetItem", "UpdateItem"], ["CASE#*", "REPORT#*"]);
     grant(messenger, ["GetItem"], ["REPORT#*", "PARTY#*"]);
     this.messenger = messenger;
+    grant(media, ["GetItem", "PutItem", "UpdateItem"], ["SHELTER#*", "SIMPHONE#*", "OUTMSG#*"]);
+    this.bindMessenger(media);
     this.bindMessenger(worker);
     grant(messenger, ["GetItem", "PutItem", "UpdateItem"], ["OUTMSG#*"]);
     grant(messenger, ["GetItem", "PutItem"], ["SIMPHONE#*"]);

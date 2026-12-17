@@ -88,12 +88,26 @@ def send(
                 raise PermissionError("Drill reporter requires fake adapter")
         elif party.role != "volunteer" or party.drill_opt_in is not True:
             raise PermissionError("Drill delivery forbidden")
+    rendered = render(msg)
     if channel == "whatsapp":
         to = whatsapp_number(number or "")
         if not window_open(party.last_message_at, now or datetime.now(UTC)):
-            raise PermissionError("WhatsApp service window closed")
+            if msg.key != "volunteer.bed_prompt":
+                raise PermissionError("WhatsApp service window closed")
+            rendered = Rendered(
+                "template",
+                {
+                    "name": "gm_bed_prompt_v1",
+                    "language": {"code": "hi" if party.language.startswith("hi") else "en"},
+                    "components": [
+                        {
+                            "type": "body",
+                            "parameters": [{"type": "text", "text": msg.params["shelter"]}],
+                        }
+                    ],
+                },
+            )
     adapter = adapters[channel]
-    rendered = render(msg)
     return deliver_once(
         table, f"OUTMSG#{msg.dedup_key}", lambda: adapter.send(to, rendered, msg.case_ref)
     )
@@ -255,8 +269,8 @@ def handler(event: dict, context: object) -> None:
         row = repo.read_item(f"PARTY#{actor}")
         if not row.get("phoneEnc") or not os.environ["WHATSAPP_ORIGIN"]:
             return
-        last = datetime.fromisoformat(row["lastMessageAt"])
-        if not window_open(last, repo.clock.now()):
+        last = datetime.fromisoformat(row["lastMessageAt"]) if row.get("lastMessageAt") else None
+        if event["key"] != "volunteer.bed_prompt" and not window_open(last, repo.clock.now()):
             return
         party = PartyRef(actor, event["role"], "whatsapp", row["language"], last)
         msg = OutboundMessage(party, event["key"], event["receipt"], event["params"])

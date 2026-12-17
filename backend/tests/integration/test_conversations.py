@@ -289,3 +289,136 @@ def test_missing_bag_records_zero_delivery(chat: Any, world: World) -> None:
     assert "STOCK_MISMATCH" in world.svc.repo.read(cid)["flags"]
     [entry] = world.svc.repo.query(f"HOLDER#VOL#{vid}", "LEDGER#")
     assert entry["qty"] == entry["balanceAfter"] == 0
+
+
+@pytest.fixture
+def caretaker_phone(chat: Any, world: World) -> Any:
+    from ulid import ULID
+
+    phone = {"number": "+91 00000 00005", "role": "shelter", "entityId": "s", "language": "hi-Deva"}
+    world.put(PK="SIMPHONES", SK="PHONE#caretaker", **phone)
+    world.put(PK="SIMPHONE#caretaker", SK="META", **phone)
+    world.put(
+        PK="SHELTER#s",
+        SK="META",
+        id="s",
+        capacity=12,
+        freeBeds=8,
+        name="Women Shelter",
+        location={"lat": 25, "lng": 85},
+        caretakerId="caretaker",
+        caretakerParty={"channel": "sim", "id": "caretaker"},
+    )
+
+    def inbound(offset: int, **payload: Any) -> None:
+        uid = ULID.from_timestamp(world.clock.now().timestamp() + offset)
+        record = build_inbound_event(phone, payload, uid=uid)
+        assert wa_inbound.handler({"Records": [record]}, None) == {"batchItemFailures": []}
+
+    return inbound
+
+
+def test_bed_prompt_and_counts(chat: Any, caretaker_phone: Any, world: World) -> None:
+    repo = world.svc.repo
+    messages = chat[3]
+    table, _, _ = wa_inbound._resources()
+    event = {
+        "identity": {"username": "staff1", "groups": ["coordinator"]},
+        "info": {"fieldName": "promptBeds"},
+        "arguments": {"shelterId": "s"},
+        "requestId": "p1",
+    }
+    with pytest.raises(PermissionError):
+        volunteer.resolve(
+            Conversations(repo, table),
+            dict(event, identity={"username": "v", "groups": ["volunteer"]}),
+        )
+    for _ in range(2):
+        assert volunteer.resolve(Conversations(repo, table), event)
+    [prompt] = messages("caretaker")
+    assert "Women Shelter" in prompt["text"]
+    assert repo.read_item("SHELTER#s", "PROMPT#p1")["actorId"] == "staff1"
+    caretaker_phone(52320, kind="text", text="aaj saat bed khaali hain")
+    assert messages("caretaker")[-1]["text"] == "Theek hai: 7 bed khaali (8:02 PM). Dhanyavaad!"
+    assert world.get("SHELTER#s")["freeBeds"] == 7
+    caretaker_phone(52321, kind="text", text="full")
+    assert world.get("SHELTER#s")["freeBeds"] == 0
+    caretaker_phone(52319, kind="text", text="6")
+    caretaker_phone(52322, kind="text", text="13")
+    assert messages("caretaker")[-1]["text"] == "Capacity is 12; please check the number."
+    caretaker_phone(52323, kind="text", text="maybe")
+    assert "just the number" in messages("caretaker")[-1]["text"]
+    world.put(**dict(world.get("SIMPHONE#caretaker"), role="other"))
+    caretaker_phone(52324, kind="text", text="5")
+    assert world.get("SHELTER#s")["freeBeds"] == 0
+    assert [r["value"] for r in repo.query("SHELTER#s", "BED#")] == [7, 0]
+
+
+def test_voice_beds(
+    chat: Any, caretaker_phone: Any, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from io import BytesIO
+
+    from garmahat.handlers import media_processor
+
+    launched = Mock()
+    monkeypatch.setattr(intake, "start_epoch", launched)
+    caretaker_phone(52320, kind="audio", mediaKey="sim-media/voice", mimeType="audio/ogg")
+    cid, epoch = launched.call_args.args
+    table, _, repo = wa_inbound._resources()
+    task = workflow.decision(repo, {"caseId": cid, "epoch": epoch})
+    assert task["action"] == "TRANSCRIBE"
+    s3 = Mock()
+    data = {"results": {"items": [], "transcripts": [{"transcript": "aaj saat bed khaali hain"}]}}
+    s3.get_object.return_value = {"Body": BytesIO(json.dumps(data).encode())}
+    monkeypatch.setattr(media_processor, "repository", lambda: repo)
+    monkeypatch.setattr(boto3, "resource", lambda _: Mock(Table=lambda _: table))
+    monkeypatch.setattr(boto3, "client", lambda _: s3)
+    monkeypatch.setenv("MEDIA_BUCKET", "fake")
+    media_processor.handler(dict(task, operation="collect", completed=True), None)
+    assert workflow.decision(repo, task)["action"] == "DONE"
+    site = world.get("SHELTER#s")
+    assert site["bedsSource"] == "voice" and site["freeBeds"] == 7
+    assert "8:02 PM" in chat[3]("caretaker")[-1]["text"]
+
+
+@pytest.mark.parametrize(("choice", "beds", "remaining"), [(0, 8, 6), (1, 8, 8), (0, 1, 0)])
+def test_caretaker_arrival(
+    chat: Any,
+    caretaker_phone: Any,
+    world: World,
+    monkeypatch: pytest.MonkeyPatch,
+    choice: int,
+    beds: int,
+    remaining: int,
+) -> None:
+    cid, ids, send, messages, _, _ = chat
+    sns = Mock()
+    sns.publish.return_value = {"MessageId": "published"}
+    monkeypatch.setenv("ALARM_TOPIC", "fake")
+    monkeypatch.setattr(boto3, "client", lambda _: sns)
+    repo = world.svc.repo
+    send("aman", messages("aman")[0]["buttons"][0]["id"])
+    send("aman", messages("aman")[1]["buttons"][0]["id"])
+    world.put(**dict(repo.read(cid), triageVersion=1))
+    world.put(PK=f"CASE#{cid}", SK="TRIAGE#1", record={"output": {"people_count": 2}})
+    world.put(**dict(repo.read(cid, "ASSIGN#1"), recommendedShelterId="s"))
+    world.put(**dict(world.get("SHELTER#s"), freeBeds=beds))
+    send("aman", f"U|R|{cid}|1|TAKEN_TO_SHELTER")
+    assert world.volunteer_item(ids["aman"])["escortCaseId"] == cid
+    [notice] = messages("caretaker")
+    button = notice["buttons"][choice]["id"]
+    assert button.startswith(f"H|R|s|{cid}|")
+    for i in range(2):
+        caretaker_phone(i, kind="interactive", interactiveId=button, contextMessageId=str(i))
+    assert world.get("SHELTER#s")["freeBeds"] == remaining
+    assert world.volunteer_item(ids["aman"])["activeCount"] == 0
+    assert repo.read(cid, "ARRIVAL#s")["state"] == ("NOSPACE" if choice else "ARRIVED")
+    assert len(list(repo.query("SHELTER#s", "BED#"))) == 1 - choice
+    assert sns.publish.call_count == int(choice == 1 or beds < 2)
+    if sns.publish.called:
+        assert json.loads(sns.publish.call_args.kwargs["Message"]) == {
+            "caseId": cid,
+            "caseRef": repo.read(cid)["shortRef"],
+            "kind": "NOSPACE",
+        }

@@ -159,12 +159,21 @@ export function attachVolunteerResolvers(scope: Construct, api: appsync.GraphqlA
   }));
   fnOffers.addToRolePolicy(new iam.PolicyStatement({
     actions: ["dynamodb:PutItem"], resources: [props.table.tableArn],
-    conditions: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["HOLDER#VOL#*"] } },
+    conditions: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["HOLDER#VOL#*", "SHELTER#*"] } },
   }));
   const offers = api.addLambdaDataSource("VolunteerOffersSource", fnOffers);
   for (const fieldName of ["respondToOffer", "markReached", "recordOutcome"]) {
     offers.createResolver(fieldName, { typeName: "Mutation", fieldName });
   }
+  offers.createResolver("promptBeds", {
+    typeName: "Mutation", fieldName: "promptBeds",
+    requestMappingTemplate: appsync.MappingTemplate.fromString(`{
+      "version":"2018-05-29", "operation":"Invoke",
+      "payload":{"identity":$util.toJson($ctx.identity),"arguments":$util.toJson($ctx.args),
+        "info":{"fieldName":"promptBeds"},"requestId":"$util.autoId()"}
+    }`),
+    responseMappingTemplate: appsync.MappingTemplate.lambdaResult(),
+  });
   for (const fieldName of ["pendingOffers", "activeCase"]) {
     offers.createResolver(fieldName, { typeName: "VolunteerSelf", fieldName });
   }

@@ -75,7 +75,14 @@ def test_reset_closes_cases_frees_volunteer_refills_bag_and_is_idempotent(world:
     world.offer(cases["DISPATCHING"], neha)
     world.offer(cases["ESCALATED"], neha, state="PASSED")
     world.put(PK="SHELTER#s1", SK="META", id="s1", capacity=12, freeBeds=3)
-    world.put(PK="SHELTER#s2", SK="META", id="s2", capacity=8, freeBeds=8)
+    world.put(
+        PK="SHELTER#s2",
+        SK="META",
+        id="s2",
+        capacity=8,
+        freeBeds=8,
+        bedsUpdatedAt="2026-12-15T00:00:00.000000Z",
+    )
     world.put(PK="SIMPHONES", SK="PHONE#riya", label="Riya")
     world.put(PK="SIMPHONES", SK="PHONE#aman", label="Aman")
     for n in range(30):
@@ -122,6 +129,7 @@ def test_reset_closes_cases_frees_volunteer_refills_bag_and_is_idempotent(world:
     assert world.get(f"VOL#{kabir}")["bag"] == SEED_BAG
     assert world.get("SHELTER#s1")["freeBeds"] == 12
     assert world.get("SHELTER#s2")["freeBeds"] == 8
+    assert world.get("SHELTER#s2")["bedsUpdatedAt"] == now
     beds = rows(repo, "SHELTER#s1", "BED#")
     assert len(beds) == 1 and beds[0]["value"] == 12 and beds[0]["kind"] == "absolute"
     assert rows(repo, "SHELTER#s2", "BED#") == []

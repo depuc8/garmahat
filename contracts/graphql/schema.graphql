@@ -396,6 +396,7 @@ type Mutation {
   revealReporterContact(caseId: ID!, reason: String!): ReporterContact @aws_cognito_user_pools(cognito_groups: ["admin"])
   issueVolunteerLink(volunteerId: ID!): VolunteerLink @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
   registerTestNumber(phone: AWSPhone!, label: String!, enabled: Boolean!): Boolean @aws_cognito_user_pools(cognito_groups: ["admin"])
+  promptBeds(shelterId: ID!): Boolean @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin", "staff"])
   requestBedCount(shelterId: ID!): Boolean @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])
 
   declareSurge(cityId: ID!, reason: String!): SurgeStatus @aws_cognito_user_pools(cognito_groups: ["coordinator", "admin"])

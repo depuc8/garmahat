@@ -4,6 +4,7 @@ import {
   aws_secretsmanager as secrets, aws_sns as sns, aws_sns_subscriptions as subscriptions, aws_sqs as sqs,
 } from "aws-cdk-lib";
 import { Construct } from "constructs";
+import { dev } from "../../config/dev";
 import { CoreWorkflow } from "./core-workflow";
 import { gmFunction } from "./core-function";
 
@@ -48,11 +49,13 @@ export class ChannelsInbound extends Construct {
     const fn = gmFunction(this, "WaInbound", {
       handler: "garmahat.handlers.wa_inbound.handler", memorySize: 512, timeout: Duration.seconds(20),
       environment: { TABLE_NAME: props.table.tableName, PEPPER_ARN: props.phoneHashPepper.secretArn,
-        NOTICE_PII_KEY_ARN: props.piiKey.keyArn },
+        BED_LLM: JSON.stringify(dev.llm), NOTICE_PII_KEY_ARN: props.piiKey.keyArn },
     });
     fn.addEventSource(new sources.SqsEventSource(queue, {
       maxConcurrency: 2, batchSize: 5, reportBatchItemFailures: true,
     }));
+    props.alarmTopic.grantPublish(fn);
+    fn.addEnvironment("ALARM_TOPIC", props.alarmTopic.topicArn);
     props.workflow.bindIntake(fn);
     props.workflow.bindMessenger(fn);
     props.phoneHashPepper.grantRead(fn);

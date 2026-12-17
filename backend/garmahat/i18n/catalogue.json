@@ -133,6 +133,30 @@
     "buttons": [],
     "vars": ["shelter"]
   },
+  "volunteer.bed_recorded": {
+    "en": "Confirmed: {n} beds free ({time}). Thank you!",
+    "hi-Latn": "Theek hai: {n} bed khaali ({time}). Dhanyavaad!",
+    "hi-Deva": "ठीक है: {n} बिस्तर खाली ({time})। धन्यवाद!",
+    "kind": "text",
+    "buttons": [],
+    "vars": ["n", "time"]
+  },
+  "volunteer.bed_unknown": {
+    "en": "How many beds are free? Please send just the number.",
+    "hi-Latn": "Kitne bed khaali hain? Sirf number likhiye.",
+    "hi-Deva": "कितने बिस्तर खाली हैं? सिर्फ़ संख्या लिखिए।",
+    "kind": "text",
+    "buttons": [],
+    "vars": []
+  },
+  "volunteer.bed_capacity": {
+    "en": "Capacity is {c}; please check the number.",
+    "hi-Latn": "Kul {c} bed hain. Kripya number jaanch lijiye.",
+    "hi-Deva": "कुल {c} बिस्तर हैं। कृपया संख्या जाँच लें।",
+    "kind": "text",
+    "buttons": [],
+    "vars": ["c"]
+  },
   "volunteer.arrival": {
     "en": "{count} person(s) ({needs}) arriving at {shelter} in about {minutes} min. Can you take them?",
     "hi-Latn": "{count} log ({needs}) lagbhag {minutes} minute mein {shelter} aa rahe hain. Kya le sakte hain?",

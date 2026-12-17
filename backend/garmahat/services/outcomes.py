@@ -71,10 +71,23 @@ def complete(
     pk = f"VOL#{vid}"
     bag = repo.read_item(pk).get("bag", {}) if outcome.items_given else {}
     sets = ["activeCount=activeCount - :one"]
+    related = []
+    if outcome.shelter and row.get("recommendedShelterId") == outcome.shelter.shelter_id:
+        sid = outcome.shelter.shelter_id
+        if repo.read_item("SHELTER#" + sid).get("caretakerParty"):
+            sets = ["escortCaseId=:cid"]
+            related.append(
+                repo.put(
+                    f"CASE#{cid}",
+                    "ARRIVAL#" + sid,
+                    state="NOTIFIED",
+                    people=outcome.shelter.people,
+                    volunteerId=vid,
+                )
+            )
     guards = ["activeCaseId=:cid", "activeCount>=:one"]
     values = {":cid": cid, ":one": 1}
     names = {}
-    ledger = []
     mismatch = False
     for i, entry in enumerate(outcome.items_given or []):
         item = entry.item
@@ -93,7 +106,7 @@ def complete(
             sets.append(f"{path}={path} - :q{i}")
             guards.append(f"{path}>=:q{i}")
             values[f":q{i}"] = qty
-        ledger.append(
+        related.append(
             repo.put(
                 f"HOLDER#{pk}",
                 f"LEDGER#{at}#{ULID()}",
@@ -135,7 +148,7 @@ def complete(
         "RESOLVED",
         outcome=outcome,
         stock_mismatch=mismatch,
-        related=(assignment, volunteer, *ledger),
+        related=(assignment, volunteer, *related),
     )
     log.info("case.resolved caseId=%s volunteerId=%s", cid, vid)
     log.info("outcome.recorded caseId=%s volunteerId=%s", cid, vid)

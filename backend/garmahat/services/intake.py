@@ -21,7 +21,7 @@ from garmahat.adapters.sim import SimAdapter
 from garmahat.contracts import EventEnvelope, InboundMessage
 from garmahat.domain.case_transitions import UNASSIGNED
 from garmahat.domain.entities import Case
-from garmahat.services import messenger, parties, workflow
+from garmahat.services import caretaker, messenger, parties, workflow
 from garmahat.services.case import CaseService, stamp
 
 WINDOW = timedelta(minutes=10)
@@ -215,6 +215,12 @@ def handle(
         digest = hashlib.sha256(message.channel_message_id.encode()).hexdigest()
         logging.getLogger(__name__).info("media.image_discarded messageId=%s", digest)
         return None
+    if message.interactive and message.interactive.id.startswith("H|"):
+        party, write = parties.resolve(table, repo, message, pepper)
+        if party.role in ("shelter", "caretaker"):
+            repo.commit(write)
+            caretaker.receive(repo, table, party, message)
+        return None
     fields = None
     if message.kind == "button_reply" and message.interactive:
         # F|<mode>|<case>|RESP|<Y|N|U>: the answer is stored as a report so triage re-runs.
@@ -232,6 +238,10 @@ def handle(
     if message.kind not in ("text", "location", "audio"):
         return None
     party, write = parties.resolve(table, repo, message, pepper)
+    if party.role in ("shelter", "caretaker") and not fields:
+        repo.commit(write)
+        caretaker.receive(repo, table, party, message)
+        return None
     if party.role != "reporter":
         if party.channel == "whatsapp":
             repo.commit(write)
