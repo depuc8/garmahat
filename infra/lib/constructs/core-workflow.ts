@@ -3,6 +3,7 @@ import {
   aws_stepfunctions as sfn, aws_stepfunctions_tasks as tasks,
 } from "aws-cdk-lib";
 import { Construct } from "constructs";
+import { dev } from "../../config/dev";
 import { gmFunction } from "./core-function";
 
 export class CoreWorkflow extends Construct {
@@ -17,8 +18,14 @@ export class CoreWorkflow extends Construct {
     this.signal = gmFunction(this, "Signal", { handler: "garmahat.services.workflow.notify", environment });
     const worker = gmFunction(this, "Worker", {
       handler: "garmahat.handlers.workflow.handler", timeout: Duration.seconds(30),
-      environment: { ...environment, ALARM_TOPIC: alerts.topicArn },
+      environment: { ...environment, ALARM_TOPIC: alerts.topicArn, ROUTING: JSON.stringify(dev.routing) },
     });
+    if (dev.routing.matrix === "location") {
+      worker.addToRolePolicy(new iam.PolicyStatement({
+        actions: ["geo-routes:CalculateRouteMatrix"],
+        resources: [`arn:aws:geo-routes:${dev.env.region}::provider/default`],
+      }));
+    }
     const grant = (fn: lambda.Function, actions: string[], keys: string[]) => {
       fn.addToRolePolicy(new iam.PolicyStatement({
         actions: actions.map(action => "dynamodb:" + action), resources: [table.tableArn],
