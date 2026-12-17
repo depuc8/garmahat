@@ -93,6 +93,12 @@ function dashHandlers(gql: GqlLink) {
     const { onDutyOnly } = variables as { onDutyOnly?: boolean };
     return HttpResponse.json({ data: { volunteers: VOLUNTEERS.filter((v) => !onDutyOnly || v.onDuty) } });
   }),
+  gql.mutation("IssueVolunteerLink", ({ variables }) => {
+    const { volunteerId } = variables as { volunteerId: string };
+    return HttpResponse.json({ data: { issueVolunteerLink: {
+      volunteerId, url: `https://demo.invalid/v/#u=${volunteerId}&t=demo-token`, expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+    } } });
+  }),
   gql.mutation("AssignCase", ({ variables }) => {
     const { caseId, volunteerId, reason } = variables as { caseId: string; volunteerId: string; reason: string };
     const v = VOLUNTEERS.find((x) => x.id === volunteerId);
