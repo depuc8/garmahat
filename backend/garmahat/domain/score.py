@@ -11,9 +11,8 @@ EXPOSURE = {"no_blanket": 8, "wet": 6, "lying_on_ground": 3, "no_overhead_cover"
 def _weight(person: Person, alone: bool) -> int:
     if person.age_group in ("infant", "child"):
         return 40
-    if person.age_group == "elderly" or {"sick", "injured", "disabled"}.intersection(
-        person.conditions
-    ):
+    impaired = {"sick", "injured", "disabled"}.intersection(person.conditions)
+    if person.age_group == "elderly" or impaired:
         return 30
     if alone and person.sex == "female" and "with_children" not in person.conditions:
         return 25

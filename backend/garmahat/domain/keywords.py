@@ -4,7 +4,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-from garmahat.contracts import TriageOutput
+from garmahat.contracts import Person, TriageOutput
 
 STRONG = {
     "breathing_difficulty": "saans nahi|saans dheemi|not breathing|सांस नहीं|सांस धीमी",
@@ -14,8 +14,9 @@ STRONG = {
     "shivering_stopped": "kaanpna band|कांपना बंद",
     "child_alone": "bachcha akela|child alone|बच्चा अकेला",
 }
-WEAK = set("saans सांस daura दौरा fits khoon खून chot चोट".split())
-VARIANTS = dict(sans="saans", nhi="nahi", rahe="raha", rahi="raha", साँस="सांस", रही="रहा", रहे="रहा")
+WEAK = {"saans", "सांस", "daura", "दौरा", "fits", "khoon", "खून", "chot", "चोट"}
+VARIANTS = {"sans": "saans", "nhi": "nahi", "rahe": "raha", "rahi": "raha"}
+VARIANTS.update({"साँस": "सांस", "रही": "रहा", "रहे": "रहा"})
 CONDITIONS = {
     "no_blanket": "kambal nahi|no blanket|कंबल नहीं",
     "wet": "geela|baarish|wet|rain|गीला|बारिश",
@@ -32,7 +33,13 @@ class Triage:
     flags: tuple[str, ...]
 
 
-def scan(text: str, model: TriageOutput | None = None, *, language: str | None = None) -> Triage:
+def scan(
+    text: str,
+    model: TriageOutput | None = None,
+    *,
+    language: str | None = None,
+    answering_resp: bool = False,
+) -> Triage:
     # Python's \b splits words at combining marks, including Hindi vowel signs.
     normalized = unicodedata.normalize("NFC", text.casefold())
     tokens = "".join(
@@ -63,32 +70,33 @@ def scan(text: str, model: TriageOutput | None = None, *, language: str | None =
         conditions = [k for k, v in CONDITIONS.items() if matches(v)]
         devanagari = re.search(r"[\u0900-\u097f]", text)
         script = "devanagari" if devanagari else "latin" if words else "voice_only"
+        sex = "female" if female else "unknown"
         summary = "Keyword fallback"
-        data = dict(
-            report_language=language or ("hi" if devanagari else "en"),
-            report_script=script,
-            summary_en=summary,
-            summary_local=summary,
-            people_count=count or 1,
-            people_count_confidence="low",
-            responsive="unknown",
-            confidence=0.3,
-            people=[
-                dict(age_group=age, sex="female" if female else "unknown", conditions=conditions)
-            ],
-            needs=[dict(item=item, quantity=1) for item in ("blanket", "shelter_bed")],
-            landmark_text="",
-            missing_info=[],
-            follow_up_question=None,
-            rationale=summary,
-        )
-        review = age == "unknown" and not count and not conditions
+        data = {
+            "report_language": language or ("hi" if devanagari else "en"),
+            "report_script": script,
+            "summary_en": summary,
+            "summary_local": summary,
+            "people_count": count or 1,
+            "people_count_confidence": "low",
+            "responsive": "unknown",
+            "confidence": 0.3,
+            "people": [Person(age_group=age, sex=sex, conditions=conditions)],
+            "needs": [{"item": item, "quantity": 1} for item in ("blanket", "shelter_bed")],
+            "landmark_text": "",
+            "missing_info": [],
+            "follow_up_question": None,
+            "rationale": summary,
+        }
+        review = age == "unknown" and not count
     else:
         data = model.model_dump()
         red.update(model.medical_red_flags)
-        if model.responsive == "no":
-            red.add("unresponsive")
         review = False
+    if answering_resp and matches("nahi|नहीं|no"):
+        data.update(responsive="no", follow_up_question=None)
+    if data["responsive"] == "no":
+        red.add("unresponsive")
     ask = bool(vocab & WEAK) and not red
     if ask:
         data.update(missing_info=["responsive"], follow_up_question="RESP")
