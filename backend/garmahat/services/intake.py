@@ -3,6 +3,7 @@
 import hashlib
 import math
 import re
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -82,13 +83,16 @@ def _session(
     return case, cid, write
 
 
-def _record(
+def record(
     message: InboundMessage,
     party: PartyRef,
     party_write: dict,
     table: Any,
     repo: CaseRepository,
     geocoder: Geocoder,
+    *,
+    related: Callable[[EventEnvelope], tuple[dict, ...]] = lambda _: (),
+    report_fields: dict | None = None,
 ) -> EventEnvelope:
     report_id = hashlib.sha256(message.channel_message_id.encode()).hexdigest()
     pk = "REPORT#" + report_id
@@ -105,7 +109,11 @@ def _record(
         if message.location and not location:
             location = locate(message.location, geocoder)
         now = repo.clock.now()
-        case, cid, session = _session(table, repo, party, message.text or "", location, now)
+        if party.channel == "web":
+            case, cid, session_writes = None, str(ULID()), ()
+        else:
+            case, cid, session = _session(table, repo, party, message.text or "", location, now)
+            session_writes = (session,)
         event = EventEnvelope(
             spec_version="1.0",
             event_id=str(ULID()),
@@ -133,9 +141,10 @@ def _record(
             event=event.model_dump(mode="json", exclude_none=True),
             ttl=int(now.timestamp()) + 30 * 86400,
             **content,
+            **(report_fields or {}),
         )
         link = repo.put(f"CASE#{cid}", f"REPORT#{stamp(now)}#{report_id}", reportId=report_id)
-        writes = (session, report, link, party_write)
+        writes = (*session_writes, report, link, party_write, *related(event))
         try:
             if case:
                 service.transition(case, event, related=writes, location=location)
@@ -147,7 +156,13 @@ def _record(
                     cid,
                     event,
                     night=night.isoformat(),
-                    awaiting="CONTENT" if location else "LOCATION",
+                    awaiting=(
+                        None
+                        if party.channel == "web" and message.kind != "location"
+                        else "CONTENT"
+                        if location
+                        else "LOCATION"
+                    ),
                     location=location,
                     related=(*writes, reporter),
                 )
@@ -171,7 +186,7 @@ def handle(
     party, write = parties.resolve(table, repo, message, pepper)
     if party.role != "reporter":
         return None
-    event = _record(message, party, write, table, repo, geocoder)
+    event = record(message, party, write, table, repo, geocoder)
     cid = event.payload["case_id"]
     if party.channel == "sim" and event.type == "case.created":
         case = repo.get(cid)
@@ -187,5 +202,9 @@ def handle(
                 interaction="location_request" if key == "reporter.ask_location" else None,
             )
             messenger.send(reply, table, {"sim": SimAdapter(table)})
-    deliver_once(table, f"CASE_EVENT#{event.event_id}", lambda: on_case_event(event))
+    publish(table, event)
     return cid
+
+
+def publish(table: Any, event: EventEnvelope) -> None:
+    deliver_once(table, f"CASE_EVENT#{event.event_id}", lambda: on_case_event(event))

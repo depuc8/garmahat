@@ -17,7 +17,13 @@ export function createApp(region: string = process.env.CDK_DEFAULT_REGION || dev
   Tags.of(app).add("stage", dev.stage);
   const props = { env: dev.env };
   const { resources: { dataKey, phoneHashPepper, alarmTopic } } = new FoundationStack(app, "Foundation", props);
-  const { resources: data } = new DataStack(app, "Data", { ...props, dataKey });
+  const web = new WebStack(app, "Web", props);
+  const reportOrigins = [web.origin, ...dev.simMediaOrigins];
+  const whatsappNumber: unknown = app.node.tryGetContext("reportWhatsappNumber") ?? "910000000000";
+  if (typeof whatsappNumber !== "string" || !/^[1-9][0-9]{6,14}$/.test(whatsappNumber)) {
+    throw new Error("reportWhatsappNumber must be the business number with country code, digits only");
+  }
+  const { resources: data } = new DataStack(app, "Data", { ...props, dataKey, reportOrigins });
   const channels = new ChannelsStack(app, "Channels", {
     ...props, table: data.coreTable, dataKey, phoneHashPepper, alarmTopic,
   });
@@ -25,6 +31,8 @@ export function createApp(region: string = process.env.CDK_DEFAULT_REGION || dev
   new CoreStack(app, "Core", { ...props, table: data.coreTable });
   new ApiStack(app, "Api", {
     ...props, table: data.coreTable, dataKey, simMediaBucket: data.simMediaBucket, inboundTopic,
+    report: { phoneHashPepper, mediaBucket: data.mediaBucket, quarantineBucket: data.quarantineBucket,
+      origins: reportOrigins, whatsappNumber },
     // Dev has one city; coordinators have no custom:cities claim yet (see PR notes).
     staffDefaultCities: "patna",
     dashboard: {
@@ -34,7 +42,6 @@ export function createApp(region: string = process.env.CDK_DEFAULT_REGION || dev
       modelId: dev.llm.client === "stub" ? "stub-llm/1.0" : Object.values<string>(dev.llm.models)[0] ?? "unknown",
     },
   });
-  new WebStack(app, "Web", props);
   new ObservabilityStack(app, "Observability", props);
   return app;
 }

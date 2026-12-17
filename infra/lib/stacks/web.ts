@@ -3,6 +3,7 @@ import { Construct } from "constructs";
 
 /** Amplify Hosting app with manual (zip) deployments only — no Git connection (erratum E8). */
 export class WebStack extends Stack {
+  readonly origin: string;
   constructor(scope: Construct, id: string, props?: StackProps) {
     super(scope, id, props);
     const app = new amplify.CfnApp(this, "DashboardApp", {
@@ -23,6 +24,7 @@ export class WebStack extends Stack {
     const branch = new amplify.CfnBranch(this, "MainBranch", {
       appId: app.attrAppId, branchName: "main", stage: "PRODUCTION",
     });
+    this.origin = `https://${branch.branchName}.${app.attrDefaultDomain}`;
     // Amazon Location Maps (v2) browser key: tiles and style only, usable only from the dashboard's own pages.
     const mapKey = new location.CfnAPIKey(this, "MapKey", {
       keyName: "garmahat-dashboard-maps",
@@ -36,6 +38,6 @@ export class WebStack extends Stack {
     });
     new CfnOutput(this, "MapKeyName", { value: mapKey.keyName });
     new CfnOutput(this, "AmplifyAppId", { value: app.attrAppId });
-    new CfnOutput(this, "DashboardUrl", { value: `https://${branch.branchName}.${app.attrDefaultDomain}` });
+    new CfnOutput(this, "DashboardUrl", { value: this.origin });
   }
 }
