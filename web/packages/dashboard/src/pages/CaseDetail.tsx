@@ -1,34 +1,60 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useOutletContext, useParams } from "react-router-dom";
 import type { LayoutContext } from "../components/Layout";
 import { MapView, URGENCY_COLOR, isStubModel, maskTranscript, type Case } from "@garmahat/shared";
 import { CITY, MODE, dashClient } from "../client";
-import { OfferBadge, StateBadge, UrgencyBadge, fmtTime } from "../components/Badges";
+import { OffersPanel } from "../components/OffersPanel";
+import { TracePanel } from "../components/TracePanel";
+import { StateBadge, UrgencyBadge, fmtTime } from "../components/Badges";
 
+export const CASE_DEBOUNCE_MS = 300;
+export const CASE_POLL_MS = 5_000;
+
+/** Case detail kept live: onCaseChange for this id (debounced) triggers a refetch; polls every 5 s while the push channel is down. */
 export function useCase(id: string | undefined) {
   const [state, setState] = useState<{ data: Case | null; error: string | null; loading: boolean }>({ data: null, error: null, loading: true });
+  const [connected, setConnected] = useState(true);
+  const loadRef = useRef<() => void>(() => {});
+
   useEffect(() => {
     if (!id) return;
     let live = true;
     const load = () => dashClient.caseById(id).then(
       (data) => live && setState({ data, error: null, loading: false }),
-      (e: unknown) => live && setState({ data: null, error: String(e), loading: false }),
+      // A failed refetch keeps what is on screen.
+      (e: unknown) => live && setState((s) => ({ data: s.data, error: String(e), loading: false })),
     );
+    loadRef.current = () => void load();
     void load();
-    // Detail is re-fetched only when this case changes (PLAN §4.5).
-    const off = dashClient.onCaseChange(CITY, MODE, (ch) => { if (ch.caseId === id) void load(); });
-    return () => { live = false; off(); };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const off = dashClient.onCaseChange(CITY, MODE, (ch) => {
+      if (ch.caseId !== id) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => void load(), CASE_DEBOUNCE_MS);
+    });
+    const offConn = dashClient.onConnection(setConnected);
+    return () => { live = false; clearTimeout(timer); off(); offConn(); loadRef.current = () => {}; };
   }, [id]);
-  return state;
+
+  useEffect(() => {
+    if (!id || connected) return;
+    const t = setInterval(() => loadRef.current(), CASE_POLL_MS);
+    return () => clearInterval(t);
+  }, [id, connected]);
+
+  // Navigating to another case must not show the previous one.
+  const stale = state.data !== null && state.data.id !== id;
+  return { data: stale ? null : state.data, error: state.error, loading: state.loading || stale, polling: !connected };
 }
 
 export function CaseDetailPage() {
   const { id } = useParams();
-  const { data: c, error, loading } = useCase(id);
+  const { data: c, error, loading, polling } = useCase(id);
   const { status } = useOutletContext<LayoutContext>();
   return (
     <main className="gm-page gm-detail">
       <p><Link to="/">← Operations</Link></p>
+      {polling && <p className="gm-meta">Live updates paused, refreshing every 5 s.</p>}
       {error && <p className="gm-error" role="alert">{error}</p>}
       {loading && !error && <p className="gm-meta">Loading case…</p>}
       {!loading && !error && !c && <p className="gm-error" role="alert">Case “{id}” not found.</p>}
@@ -70,23 +96,7 @@ export function CaseBody({ c, modelId, compact = false }: { c: Case; modelId?: s
           ))}
         </section>
 
-        <section className="gm-panel" aria-labelledby="off-h">
-          <h2 id="off-h">Offers</h2>
-          {c.offers.length === 0 ? <p className="gm-empty">No offers sent yet.</p> : (
-            <table className="gm-table">
-              <thead><tr><th scope="col">Rank</th><th scope="col">Volunteer</th><th scope="col">State</th><th scope="col">Sent</th><th scope="col">Detail</th></tr></thead>
-              <tbody>
-                {[...c.offers].sort((a, b) => a.round - b.round || a.rank - b.rank).map((o) => (
-                  <tr key={o.id}>
-                    <td>{o.round}.{o.rank}</td><td>{o.volunteerName}</td><td><OfferBadge state={o.state} /></td>
-                    <td>{fmtTime(o.sentAt)}</td>
-                    <td>{o.passReason ? `Passed: ${o.passReason.toLowerCase().replace("_", " ")}` : o.travelTimeS ? `${Math.round(o.travelTimeS / 60)} min away` : ""}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
+        <OffersPanel offers={c.offers} />
 
         <section className="gm-panel" aria-labelledby="tl-h">
           <h2 id="tl-h">Timeline</h2>
@@ -98,6 +108,8 @@ export function CaseBody({ c, modelId, compact = false }: { c: Case; modelId?: s
             ))}
           </ol>
         </section>
+
+        <TracePanel trace={c.trace} />
       </div>
     </>
   );

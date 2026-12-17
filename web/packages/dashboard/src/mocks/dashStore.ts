@@ -90,3 +90,33 @@ export function startScenario(intervalMs = 5000, caseId = "case-6"): () => void 
   }, intervalMs);
   return () => clearInterval(timer);
 }
+
+function pushChange(c: Case): void {
+  const change: CaseChange = { cityId: CITY_ID, mode: "REAL", caseId: c.id, version: ++version, removed: !isOpen(c), summary: JSON.stringify(summarize(c)) };
+  caseListeners.forEach((cb) => cb(change));
+}
+
+/**
+ * Mocked offer race on one case: all offers PENDING → first volunteer ACCEPTED, second LOST_RACE (a tap within the
+ * same second), the rest WITHDRAWN → back to PENDING. Pushes onCaseChange after each step.
+ */
+export function startOfferRace(intervalMs = 4000, caseId = "case-3"): () => void {
+  let step = 0;
+  const timer = setInterval(() => {
+    const c = cases.get(caseId);
+    if (!c || c.offers.length === 0) return;
+    const sorted = [...c.offers].sort((a, b) => a.rank - b.rank);
+    const now = Date.now();
+    if (step % 2 === 0) {
+      sorted.forEach((o, i) => {
+        o.state = i === 0 ? "ACCEPTED" : i === 1 ? "LOST_RACE" : "WITHDRAWN";
+        o.respondedAt = new Date(Math.max(now, Date.parse(o.sentAt)) + (i === 1 ? 300 : 0)).toISOString();
+      });
+    } else {
+      sorted.forEach((o) => { o.state = "PENDING"; o.sentAt = new Date(now).toISOString(); o.respondedAt = null; });
+    }
+    step++;
+    pushChange(c);
+  }, intervalMs);
+  return () => clearInterval(timer);
+}
