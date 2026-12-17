@@ -4,7 +4,7 @@ UV := uv run --locked --directory backend
 CDK := npm --prefix infra run --silent cdk --
 export AWS_REGION ?= ap-south-1
 
-.PHONY: dev lint test test-fast contracts synth diff deploy deploy-web smoke eval seed seed-sim walkthrough-reset scenario smoke-ui
+.PHONY: dev lint test test-fast contracts synth diff deploy deploy-web smoke eval eval-beds seed seed-sim walkthrough-reset scenario smoke-ui
 
 dev:
 	@if podman container exists garmahat-ddb; then podman start garmahat-ddb; else \
@@ -51,6 +51,9 @@ smoke:
 	@out() { aws cloudformation describe-stacks --region ap-south-1 --stack-name Api --query "Stacks[0].Outputs[?OutputKey=='$$1'].OutputValue|[0]" --output text; }; \
 		APPSYNC_URL=$$(out GraphqlUrl) STAFF_USER_POOL_ID=$$(out StaffUserPoolId) SMOKE_CLIENT_ID=$$(out SmokeClientId) \
 		$(UV) python ../tools/smoke/smoke.py
+
+eval-beds:
+	@$(UV) python -m evals.beds
 
 eval:
 	@$(UV) python -m evals.runner "$${MODEL:-stub}"
