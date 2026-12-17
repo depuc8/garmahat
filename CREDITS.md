@@ -25,6 +25,7 @@ in the same pull request that adds it.
 | Name | Licence / terms | Purpose |
 |---|---|---|
 | Open-Meteo | CC BY 4.0 data | Patna zone weather forecasts |
+| Amazon Location Service Maps (Standard style) | AWS service terms; map data attributions shown on the map by the style | Dashboard base map |
 
 ## Fonts, icons and assets
 

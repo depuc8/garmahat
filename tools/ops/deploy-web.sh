@@ -15,8 +15,15 @@ api=$(outputs Api); web=$(outputs Web)
 export VITE_GRAPHQL_URL=$(pick "$api" GraphqlUrl)
 export VITE_USER_POOL_ID=$(pick "$api" StaffUserPoolId)
 export VITE_USER_POOL_CLIENT_ID=$(pick "$api" StaffWebClientId)
-# Dashboard pages stay on labelled sample data until the T18 resolvers are deployed; /sim is live.
-export VITE_DASH_MOCK="${VITE_DASH_MOCK:-1}"
+# Dashboard read resolvers are live since 17 Dec 13:20; VITE_DASH_MOCK=1 brings back labelled sample data.
+export VITE_DASH_MOCK="${VITE_DASH_MOCK:-0}"
+# Amazon Location browser key (restricted by referrer to the dashboard). It ends up in the public bundle by
+# design; it is never printed here or committed.
+map_key_name=$(pick "$web" MapKeyName 2>/dev/null || true)
+if [ -n "$map_key_name" ]; then
+  map_key=$(aws location describe-key --key-name "$map_key_name" --region ap-south-1 --query Key --output text)
+  export VITE_MAP_STYLE_URL="https://maps.geo.ap-south-1.amazonaws.com/v2/styles/Standard/descriptor?key=${map_key}&color-scheme=Dark"
+fi
 app_id=$(pick "$web" AmplifyAppId)
 
 zip_path=$("$repo/web/scripts/deploy-amplify.sh" | tail -1)

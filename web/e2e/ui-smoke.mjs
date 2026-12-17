@@ -41,11 +41,23 @@ try {
   const failed = await page.getByText("Not sent").count();
   if (expectAck) writeFileSync(stamp, String(Date.now()));
   console.log(`ack bubble: ${expectAck ? "yes" : "not expected (grouped within 10 min)"} · unsupported bubbles: ${unsupported} · not-sent bubbles in view: ${failed}`);
-  ok = unsupported === 0;
+  await page.screenshot({ path: `${shots}/ui-smoke.png`, fullPage: true });
+  // Dashboard: live data, signed in as a coordinator; no auth errors, no sample-data chip.
+  await page.goto(`${url}/`);
+  // Live subscriptions keep the network busy, so wait for content rather than network idle.
+  await page.getByText(/GM-\d{4}|Not Authorized/).first().waitFor({ timeout: 20000 }).catch(() => {});
+  await page.waitForTimeout(3000);
+  const body = (await page.locator("body").innerText()).replace(/\s+/g, " ");
+  const notAuth = (body.match(/Not Authorized/gi) ?? []).length;
+  const sample = (body.match(/Sample data/gi) ?? []).length;
+  const shortRefs = (body.match(/GM-\d{4}/g) ?? []).length;
+  await page.screenshot({ path: `${shots}/ui-dashboard.png`, fullPage: true });
+  console.log(`dashboard: case refs ${shortRefs} · "Not Authorized" ${notAuth} · "Sample data" ${sample}`);
+  ok = unsupported === 0 && notAuth === 0 && sample === 0 && shortRefs > 0;
 } catch (e) {
+  await page.screenshot({ path: `${shots}/ui-smoke.png`, fullPage: true });
   console.log(`FAIL: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
 } finally {
-  await page.screenshot({ path: `${shots}/ui-smoke.png`, fullPage: true });
   if (consoleErrors.length) console.log(`console errors: ${consoleErrors.slice(0, 5).join(" | ")}`);
   await browser.close();
 }
