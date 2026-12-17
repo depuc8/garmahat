@@ -181,7 +181,8 @@ def test_dispatch_workflow(
                 activeCount=int(index == 1),
                 maxActive=1,
                 onDuty=eligible and index != 2,
-                lastPos={"lat": 25, "lng": 85 + index},
+                bag={"blanket": 1},
+                lastPos={"lat": 25, "lng": 85 + Decimal("0.002") * index},
                 lastPosAt=stamp(clock.now()),
             )
         )
@@ -192,7 +193,7 @@ def test_dispatch_workflow(
             "received_at": clock.now(),
             "sender": {"phone_hash": None},
             "kind": "text",
-            "text": "blanket",
+            "text": "blanket, saans le rahe hain",
             "location": {"lat": 25, "lng": 85, "source": "browser"},
         }
     )
@@ -242,7 +243,15 @@ def test_dispatch_workflow(
             run_action("FINISH_ROUND")
             for offer in repo.query(f"CASE#{cid}", prefix):
                 assert offer["state"] == "EXPIRED" and "GSI4PK" not in offer
+            assert first["ranking"]["recentPassOverride"] == (number == 2)
             if number == 1:
+                # The unused third candidate signs off. Only the two timeouts remain.
+                table.update_item(
+                    Key={"PK": "VOL#v5", "SK": "META"},
+                    UpdateExpression="SET onDuty = :off",
+                    ConditionExpression="onDuty = :on",
+                    ExpressionAttributeValues={":on": True, ":off": False},
+                )
                 run_action("OFFER")
     run_action("ESCALATE")
     run_action("ALERT")
@@ -259,3 +268,60 @@ def test_dispatch_workflow(
         assert workflow.decision(repo, start)["action"] == "DONE"
     else:
         assert workflow.decision(repo, start)["kind"] == "NO_VOLUNTEER"
+
+
+@pytest.mark.parametrize(
+    ("level", "size", "ttl"),
+    [("CRITICAL", 3, 120), ("HIGH", 2, 240), ("MEDIUM", 1, 240), ("LOW", 1, 240)],
+)
+def test_patna_ranked_offers(table: Any, ddb: BaseClient, level: str, size: int, ttl: int) -> None:
+    from decimal import Decimal
+
+    from garmahat.services.dispatch import offer_round
+
+    run(["make", "seed"], cwd=ROOT, check=True)
+    clock = FakeClock()
+    repo = CaseRepository(ddb, table.name, clock)
+    ids = {}
+    for vol in repo.query("ONDUTY#patna", "", index="GSI2"):
+        zone = vol["zoneId"][:3]
+        ids[zone] = vol["volunteerId"]
+        # Leave the closest volunteer without stock. Keep the actual seed pins.
+        table.update_item(
+            Key={"PK": vol["PK"], "SK": "META"},
+            UpdateExpression="SET travelMode = :mode, bag = :bag",
+            ConditionExpression="onDuty = :on",
+            ExpressionAttributeValues={
+                ":mode": "TWO_WHEELER",
+                ":bag": {} if zone == "z09" else {"blanket": 1},
+                ":on": True,
+            },
+        )
+    repo.commit(
+        repo.put(
+            "CASE#seed",
+            caseId="seed",
+            shortRef="GM-0001",
+            mode="real",
+            cityId="patna",
+            state="DISPATCHING",
+            version=1,
+            createdAt=clock.now().isoformat(),
+            dispatchLadderS=720,
+            noVolunteerS=60,
+            urgencyLevel=level,
+            needs=[{"item": "blanket", "quantity": 2}],
+            location={"point": {"lat": Decimal("25.608"), "lng": Decimal("85.176")}},
+        )
+    )
+    offer_round(repo, repo.get("seed"), repo.read("seed"))
+    offers = sorted(repo.query("CASE#seed", "OFFER#1#1#"), key=lambda o: o["rank"])
+    assert [o["volunteerId"] for o in offers] == [ids["z10"], ids["z11"], ids["z08"]][:size]
+    for offer in offers:
+        assert datetime.fromisoformat(offer["expiresAt"]) == clock.now() + timedelta(seconds=ttl)
+        reason = offer["ranking"]
+        assert reason["itemsCovered"] == ["blanket"] and reason["stockFit"] == Decimal("0.5")
+        assert reason["timeSource"] == "straight_line_fallback"
+        assert reason["timeBucket"] == reason["effectiveTimeS"] // 120
+        assert reason["maxTravelS"] == 1500 and not reason["recentPassOverride"]
+        assert "phone" not in str(offer).lower() and "+91" not in str(offer)
