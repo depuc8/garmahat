@@ -183,7 +183,7 @@ function offerOf(item) {
   return {
     id: item.offerId ?? item.offer_id ?? item.SK,
     volunteerId: item.volunteerId ?? item.volunteer_id,
-    volunteerName: item.volunteerName ?? item.volunteerId ?? item.volunteer_id,
+    volunteerName: item.volunteerName ?? 'Volunteer',
     round: item.round ?? 0,
     state: item.state,
     rank: item.rank ?? 0,
@@ -201,7 +201,7 @@ function offerOf(item) {
 function assignmentOf(item) {
   return {
     volunteerId: item.volunteerId,
-    volunteerName: item.volunteerName ?? item.volunteerId,
+    volunteerName: item.volunteerName ?? 'Volunteer',
     claimedAt: item.claimedAt,
     etaS: item.etaS ?? null,
     reachedAt: item.reachedAt ?? null,

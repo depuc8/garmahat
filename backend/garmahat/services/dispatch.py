@@ -129,6 +129,10 @@ def offer_round(repo: CaseRepository, case: Case, meta: dict) -> None:
         fields.update(sentAt=stamp(now), expiresAt=stamp(expires))
         fields["ranking"] = {to_camel(k): v for k, v in fields["ranking"].items()}
         fields["ranking"]["stockFit"] = Decimal(str(ranking.stock_fit))
+        # First name only, for the dashboard's offers panel (no phone, no surname).
+        full = str((repo.read_item(f"VOL#{vid}") or {}).get("name") or "").split()
+        if full:
+            fields["volunteerName"] = full[0]
         guard = "cityId = :city AND onDuty = :yes AND activeCount < maxActive"
         values = {":city": case.city_id, ":yes": True}
         names = {}
