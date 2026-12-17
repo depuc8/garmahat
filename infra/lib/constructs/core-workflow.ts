@@ -7,12 +7,14 @@ import { gmFunction } from "./core-function";
 
 export class CoreWorkflow extends Construct {
   readonly machine: sfn.StateMachine;
+  readonly signal: lambda.Function;
 
   constructor(scope: Construct, id: string, table: ddb.ITable, alerts: sns.ITopic) {
     super(scope, id);
     const environment = { TABLE_NAME: table.tableName };
     const decider = gmFunction(this, "Decider", { handler: "garmahat.services.workflow.decider", environment });
     const arm = gmFunction(this, "Arm", { handler: "garmahat.services.workflow.arm_wait", environment });
+    this.signal = gmFunction(this, "Signal", { handler: "garmahat.services.workflow.notify", environment });
     const worker = gmFunction(this, "Worker", {
       handler: "garmahat.handlers.workflow.handler", timeout: Duration.seconds(30),
       environment: { ...environment, ALARM_TOPIC: alerts.topicArn },
@@ -24,7 +26,20 @@ export class CoreWorkflow extends Construct {
       }));
     };
     table.encryptionKey?.grant(decider, "kms:Decrypt");
-    table.encryptionKey?.grant(arm, "kms:Decrypt", "kms:GenerateDataKey");
+    for (const fn of [arm, this.signal]) {
+      table.encryptionKey?.grant(fn, "kms:Decrypt", "kms:GenerateDataKey");
+      // SendTaskSuccess has no IAM resource type. Bind the grant to this function and region.
+      new iam.Policy(fn, "CaseCallback", {
+        roles: [fn.role!], statements: [new iam.PolicyStatement({
+          actions: ["states:SendTaskSuccess"], resources: ["*"],
+          conditions: {
+            StringEquals: { "aws:RequestedRegion": "ap-south-1" },
+            ArnEquals: { "lambda:SourceFunctionArn": fn.functionArn },
+          },
+        })],
+      });
+    }
+    grant(this.signal, ["GetItem", "UpdateItem"], ["CASE#*"]);
     grant(decider, ["GetItem", "Query"], ["CASE#*"]);
     grant(arm, ["UpdateItem"], ["CASE#*"]);
     grant(worker, ["GetItem", "Query"], ["CITY#*", "REPORT#*"]);
@@ -63,21 +78,14 @@ export class CoreWorkflow extends Construct {
       definitionBody: sfn.DefinitionBody.fromChainable(decide.next(choice)),
       stateMachineType: sfn.StateMachineType.STANDARD, tracingEnabled: true,
     });
-    this.grantCallback(arm);
-  }
-
-  private grantCallback(fn: lambda.Function) {
-    // Separate policy avoids a dependency cycle through the machine's invoke grant.
-    new iam.Policy(fn, "CaseCallback", {
-      roles: [fn.role!], statements: [new iam.PolicyStatement({
-        actions: ["states:SendTaskSuccess"], resources: [this.machine.stateMachineArn],
-      })],
-    });
   }
 
   bindIntake(fn: lambda.Function) {
     fn.addEnvironment("CASE_WORKFLOW_ARN", this.machine.stateMachineArn);
+    fn.addEnvironment("CASE_SIGNAL_ARN", this.signal.functionArn);
     this.machine.grantStartExecution(fn);
-    this.grantCallback(fn);
+    fn.addToRolePolicy(new iam.PolicyStatement({
+      actions: ["lambda:InvokeFunction"], resources: [this.signal.functionArn],
+    }));
   }
 }

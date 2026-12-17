@@ -139,3 +139,18 @@ def signal(case_id: str, *, repo: CaseRepository | None = None, client: Any = No
     if wait := repo.read(case_id).get("wait"):
         _wake(client or boto3.client("stepfunctions"), wait["token"], "CASE_CHANGED")
         _update_wait(repo, case_id, "REMOVE #w", "#w.#t = :t", {":t": wait["token"]})
+
+
+def notify(event: dict, context: object) -> None:
+    """Only accept a case ID. Callback tokens come from the consistent case read."""
+    signal(event["caseId"])
+
+
+def request_signal(case_id: str) -> None:
+    """For intake and other writers without direct callback permission."""
+    result = boto3.client("lambda").invoke(
+        FunctionName=os.environ["CASE_SIGNAL_ARN"],
+        Payload=json.dumps({"caseId": case_id}).encode(),
+    )
+    if "FunctionError" in result:
+        raise RuntimeError("Case signal failed")

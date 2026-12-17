@@ -357,7 +357,16 @@ def test_intake_signals_after_commit(
     client.start_execution.side_effect = Exists
     repo = CaseRepository(ddb, table.name, clock)
     monkeypatch.setenv("CASE_WORKFLOW_ARN", "machine")
+    monkeypatch.setenv("CASE_SIGNAL_ARN", "signal")
     monkeypatch.setattr(workflow, "repository", lambda: repo)
+
+    def invoke(**kwargs: Any) -> dict:
+        assert kwargs["FunctionName"] == "signal"
+        assert json.loads(kwargs["Payload"]) == {"caseId": cid}
+        workflow.notify(json.loads(kwargs["Payload"]), None)
+        return {}
+
+    client.invoke.side_effect = invoke
     monkeypatch.setattr(boto3, "client", lambda _: client)
     receive(inbound(TEXT))
     cid = items(table, "CASE#", "META")[0]["caseId"]

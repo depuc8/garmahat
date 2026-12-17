@@ -28,24 +28,39 @@ test("case machine, callback timeout, and per-function workflow permissions", ()
     const role = fn.Properties.Role["Fn::GetAtt"][0];
     return Object.values(template.findResources("AWS::IAM::Policy", { Properties: { Roles: [{ Ref: role }] } }))
       .flatMap(policy => policy.Properties.PolicyDocument.Statement)
-      .flatMap(s => [s.Action].flat().map(action => ({ action, resource: s.Resource })));
+      .flatMap(s => [s.Action].flat().map(action => ({ action, resource: s.Resource, condition: s.Condition })));
   };
   const decide = grants(core, "garmahat.services.workflow.decider");
   const arm = grants(core, "garmahat.services.workflow.arm_wait");
-  for (const list of [decide, arm]) {
+  const signal = grants(core, "garmahat.services.workflow.notify");
+  for (const list of [decide, arm, signal]) {
     expect(list.filter(g => /^(dynamodb|kms):/.test(g.action)).every(g => g.resource !== "*")).toBe(true);
   }
   expect(decide.filter(g => /^(dynamodb|states):/.test(g.action)).map(g => g.action))
     .toEqual(["dynamodb:GetItem", "dynamodb:Query"]);
   expect(arm.filter(g => g.action.startsWith("dynamodb:")).map(g => g.action)).toEqual(["dynamodb:UpdateItem"]);
-  expect(arm.filter(g => g.action.startsWith("states:"))).toEqual([
-    { action: "states:SendTaskSuccess", resource: { Ref: id } },
-  ]);
+  const callbackId = (handler: string) => core.getResourceId("AWS::Lambda::Function", {
+    Properties: { Handler: "garmahat.services.workflow." + handler },
+  });
+  const signalId = callbackId("notify");
+  for (const [fn, permissions] of [[callbackId("arm_wait"), arm], [signalId, signal]] as const) {
+    expect(permissions.filter(g => g.action.startsWith("states:"))).toEqual([{
+      action: "states:SendTaskSuccess", resource: "*",
+      condition: {
+        StringEquals: { "aws:RequestedRegion": "ap-south-1" },
+        ArnEquals: { "lambda:SourceFunctionArn": { "Fn::GetAtt": [fn, "Arn"] } },
+      },
+    }]);
+  }
+  const worker = grants(core, "garmahat.handlers.workflow.handler");
+  expect(worker.filter(g => g.action.startsWith("states:"))).toEqual([]);
   for (const [stack, handler] of [["Api", "report_api"], ["Channels", "wa_inbound"]]) {
     const template = Template.fromJSON(assembly.getStackByName(stack).template);
     const intake = grants(template, "garmahat.handlers." + handler + ".handler");
     const states = intake.filter(g => g.action.startsWith("states:"));
-    expect(states.map(g => g.action).sort()).toEqual(["states:SendTaskSuccess", "states:StartExecution"]);
+    expect(states.map(g => g.action)).toEqual(["states:StartExecution"]);
+    const [invoke] = intake.filter(g => g.action === "lambda:InvokeFunction");
+    expect(invoke.resource["Fn::ImportValue"]).toContain(signalId);
     for (const grant of states) expect(grant.resource["Fn::ImportValue"]).toContain(id);
   }
 }, 60000);

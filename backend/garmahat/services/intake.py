@@ -35,7 +35,7 @@ def on_case_event(event: EventEnvelope) -> None:
         return
     cid = event.payload["case_id"]
     if event.type != "case.created":
-        workflow.signal(cid)
+        workflow.request_signal(cid)
         return
     # Creation always starts epoch one, even if the original delivery is replayed.
     client = boto3.client("stepfunctions")
