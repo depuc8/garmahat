@@ -58,11 +58,15 @@ def check_quiet(repo: CaseRepository, force: bool, reporter: str | None = None) 
             raise ScenarioError(RESET_HINT)
 
 
-def config_writes(repo: CaseRepository, scale: Decimal) -> tuple[CityConfig, list[dict]]:
+def config_writes(
+    repo: CaseRepository, scale: Decimal, *, skip_unchanged: bool = False
+) -> tuple[CityConfig, list[dict]]:
     pk = f"CITY#{CITY}"
     version = repo.read_item(pk)["configVersion"]
     fields = repo.read_item(pk, f"CONFIG#{version}")
     config = CityConfig.model_validate(fields | {"timerScale": scale})
+    if skip_unchanged and fields.get("timerScale") == scale:
+        return config, []
     fields.pop("PK")
     fields.pop("SK")
     fields["timerScale"] = scale

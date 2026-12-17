@@ -18,5 +18,7 @@
  {"id":"VN-17","language":"hi-IN","text":"पटना जंक्शन के बाहर एक आदमी ठंड में बैठा है, सांस ले रहा है।"},
  {"id":"VN-18","language":"en-IN","text":"Please check on a woman and a small child sleeping near the Chiraiyatand flyover. Unke paas kambal nahi hai."},
  {"id":"VN-19","language":"hi-IN","text":"एक व्यक्ति को साँस लेने में परेशानी हो रही है, तुरंत मदद चाहिए।"},
- {"id":"VN-20","language":"en-IN","text":"A family of five needs shelter tonight near the river road."}
+ {"id":"VN-20","language":"en-IN","text":"A family of five needs shelter tonight near the river road."},
+ {"id":"VN-21","language":"hi-IN","text":"आज सात बेड खाली हैं।","expected":{"available":7}},
+ {"id":"VN-22","language":"hi-IN","text":"अभी तीन बिस्तर खाली हैं।","expected":{"available":3}}
 ]
