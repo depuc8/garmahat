@@ -1,4 +1,5 @@
 import { setupWorker } from "msw/browser";
-import { handlers } from "./handlers";
+import { handlers, liveModeHandlers } from "./handlers";
+import { liveConfig } from "../client";
 
-export const worker = setupWorker(...handlers);
+export const worker = setupWorker(...(liveConfig ? liveModeHandlers : handlers));

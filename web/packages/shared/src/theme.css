@@ -67,3 +67,4 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .gm-pin-volunteer { width: 12px; height: 12px; border-radius: 50%; border-color: #e6e9ef; }
 .gm-pin-shelter { width: 14px; height: 14px; border-radius: 3px; }
 .gm-pin-selected { outline: 3px solid #fff; outline-offset: 2px; }
+.gm-pending { opacity: .65; }

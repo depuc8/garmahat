@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from "react-router-dom";
+import { RequireStaff } from "./components/SignIn";
 import { Layout } from "./components/Layout";
 import { CaseDetailPage } from "./pages/CaseDetail";
 import { OperationsPage } from "./pages/Operations";
@@ -10,9 +11,9 @@ export function App() {
       <Route element={<Layout />}>
         <Route index element={<OperationsPage />} />
         <Route path="/cases/:id" element={<CaseDetailPage />} />
-        <Route path="/sim" element={<SimPage />} />
+        <Route path="/sim" element={<RequireStaff><SimPage /></RequireStaff>} />
       </Route>
-      <Route path="/sim/phone/:id" element={<SimPhonePage />} />
+      <Route path="/sim/phone/:id" element={<RequireStaff><SimPhonePage /></RequireStaff>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

@@ -1,9 +1,15 @@
-import { DashboardClient, SimClient } from "@garmahat/shared";
+import { DashboardClient, SimClient, liveConfigFromEnv } from "@garmahat/shared";
+import { createAppSyncSimClient, configureAmplify } from "@garmahat/shared/live";
 import { subscribe } from "./mocks/store";
 import { dashSubscribe } from "./mocks/dashStore";
 
-// Mocked transport for v0; T09 swaps in AppSync.
-export const simClient = new SimClient({ subscribe });
+/** Set when VITE_GRAPHQL_URL, VITE_USER_POOL_ID and VITE_USER_POOL_CLIENT_ID are all present. */
+export const liveConfig = liveConfigFromEnv(import.meta.env as Record<string, string | undefined>);
+if (liveConfig) configureAmplify(liveConfig);
+
+// Live: simulator talks to AppSync (Cognito staff sign-in). Otherwise MSW mocks (CI, local dev).
+export const simClient: SimClient = liveConfig ? createAppSyncSimClient() : new SimClient({ subscribe });
+// Dashboard pages still run on mocks until their own wiring task.
 export const dashClient = new DashboardClient({ subscribe: dashSubscribe });
 export const CITY = "patna";
 export const MODE = "REAL" as const;

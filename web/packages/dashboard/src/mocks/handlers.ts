@@ -49,9 +49,10 @@ export function scriptReply(phoneId: string, input: SimSendInput, delay = REPLY_
   steps.forEach((m, i) => setTimeout(() => publish(m), delay + i * 600));
 }
 
-const gql = graphql.link("*/graphql");
+type GqlLink = ReturnType<typeof graphql.link>;
 
-export const handlers = [
+function simHandlers(gql: GqlLink) {
+  return [
   gql.query("SimPhones", () => HttpResponse.json({ data: { simPhones: SIM_PHONES } })),
   gql.query("SimThread", ({ variables }) => {
     const { phoneId, limit } = variables as { phoneId: string; limit?: number };
@@ -67,8 +68,14 @@ export const handlers = [
   gql.mutation("SimUploadUrl", ({ variables }) => {
     const { phoneId, kind } = variables as { phoneId: string; kind: string };
     const key = `sim/${phoneId}/${kind}-${nextId()}`;
-    return HttpResponse.json({ data: { simUploadUrl: { url: `https://sim-media.invalid/${key}`, key } } });
+    // AWSJSON scalar: a JSON-encoded string, as the real resolver returns.
+    return HttpResponse.json({ data: { simUploadUrl: JSON.stringify({ url: `https://sim-media.invalid/${key}`, key }) } });
   }),
+  ];
+}
+
+function dashHandlers(gql: GqlLink) {
+  return [
   gql.query("OpenCases", () => HttpResponse.json({ data: { openCases: allCases().filter(isOpen).map(summarize) } })),
   gql.query("MapSnapshot", () => HttpResponse.json({
     data: {
@@ -88,5 +95,14 @@ export const handlers = [
   }),
   gql.query("Shelters", () => HttpResponse.json({ data: { shelters: SHELTERS } })),
   gql.query("SystemStatus", () => HttpResponse.json({ data: { systemStatus: SYSTEM_STATUS } })),
+  ];
+}
+
+export const handlers = [
+  ...simHandlers(graphql.link("*/graphql")),
+  ...dashHandlers(graphql.link("*/graphql")),
   http.put("https://sim-media.invalid/*", () => new HttpResponse(null, { status: 200 })),
 ];
+
+/** Live mode: only same-origin /graphql is mocked (dashboard pages). AppSync and S3 are never intercepted. */
+export const liveModeHandlers = dashHandlers(graphql.link("/graphql"));

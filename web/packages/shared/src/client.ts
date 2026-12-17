@@ -14,20 +14,28 @@ export const SIM_SEND_MUTATION = /* GraphQL */ `
 `;
 export const SIM_UPLOAD_URL_MUTATION = /* GraphQL */ `
   mutation SimUploadUrl($phoneId: ID!, $kind: String!, $contentType: String!) {
-    simUploadUrl(phoneId: $phoneId, kind: $kind, contentType: $contentType) { url key }
+    simUploadUrl(phoneId: $phoneId, kind: $kind, contentType: $contentType)
   }
 `;
 export const ON_SIM_MESSAGE_SUBSCRIPTION = /* GraphQL */ `
   subscription OnSimMessage($phoneId: ID!) { onSimMessage(phoneId: $phoneId) { phoneId id direction kind payload at } }
 `;
 
-/** Subscription transport. Real one (AppSync websocket) is wired in T09; mocks install their own. */
-export type SubscribeFn = (phoneId: string, onMessage: (m: SimMessage) => void) => () => void;
+/** Subscription transport: AppSync websocket (shared/live) or the mock store. onReconnect fires after a re-open so callers can refetch. */
+export type SubscribeFn = (
+  phoneId: string,
+  onMessage: (m: SimMessage) => void,
+  opts?: { onReconnect?: () => void },
+) => () => void;
+
+/** Sends one GraphQL operation and returns `data`. Default: fetch POST to `endpoint`. */
+export type GqlRequest = <T>(query: string, variables: Record<string, unknown>, headers?: Record<string, string>) => Promise<T>;
 
 export interface SimClientOptions {
   endpoint?: string;
   fetchImpl?: typeof fetch;
   subscribe?: SubscribeFn;
+  request?: GqlRequest;
 }
 
 interface GqlResponse<T> { data?: T; errors?: { message: string }[] }
@@ -36,8 +44,10 @@ export class SimClient {
   private readonly endpoint: string;
   private readonly fetchImpl: typeof fetch;
   private subscribeFn: SubscribeFn | undefined;
+  private readonly requestImpl: GqlRequest | undefined;
 
   constructor(opts: SimClientOptions = {}) {
+    this.requestImpl = opts.request;
     this.endpoint = opts.endpoint ?? "/graphql";
     this.fetchImpl = opts.fetchImpl ?? ((...a) => fetch(...a));
     this.subscribeFn = opts.subscribe;
@@ -47,10 +57,11 @@ export class SimClient {
     this.subscribeFn = fn;
   }
 
-  private async request<T>(query: string, variables: Record<string, unknown>): Promise<T> {
+  private async request<T>(query: string, variables: Record<string, unknown>, headers: Record<string, string> = {}): Promise<T> {
+    if (this.requestImpl) return this.requestImpl<T>(query, variables, headers);
     const res = await this.fetchImpl(this.endpoint, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...headers },
       body: JSON.stringify({ query, variables }),
     });
     if (!res.ok) throw new Error(`GraphQL HTTP ${res.status}`);
@@ -68,18 +79,28 @@ export class SimClient {
   async simSend(input: SimSendInput): Promise<SimMessage> {
     return (await this.request<{ simSend: SimMessage }>(SIM_SEND_MUTATION, { input })).simSend;
   }
-  async simUploadUrl(phoneId: string, kind: MediaKind, contentType: string): Promise<SimUploadUrl> {
-    return (await this.request<{ simUploadUrl: SimUploadUrl }>(SIM_UPLOAD_URL_MUTATION, { phoneId, kind, contentType })).simUploadUrl;
+  /** The backend signs the PUT for exactly `contentLength` bytes (header x-sim-content-length, max 5 MB). */
+  async simUploadUrl(phoneId: string, kind: MediaKind, contentType: string, contentLength: number): Promise<SimUploadUrl> {
+    const data = await this.request<{ simUploadUrl: string | SimUploadUrl }>(
+      SIM_UPLOAD_URL_MUTATION,
+      { phoneId, kind, contentType },
+      { "x-sim-content-length": String(contentLength) },
+    );
+    // AWSJSON arrives as a JSON string.
+    const v = data.simUploadUrl;
+    const parsed = (typeof v === "string" ? JSON.parse(v) : v) as Partial<SimUploadUrl>;
+    if (!parsed.url || !parsed.key) throw new Error("simUploadUrl: malformed response");
+    return { url: parsed.url, key: parsed.key };
   }
-  onSimMessage(phoneId: string, cb: (m: SimMessage) => void): () => void {
-    if (!this.subscribeFn) throw new Error("onSimMessage: no subscription transport configured (AppSync wiring lands in T09)");
-    return this.subscribeFn(phoneId, cb);
+  onSimMessage(phoneId: string, cb: (m: SimMessage) => void, opts?: { onReconnect?: () => void }): () => void {
+    if (!this.subscribeFn) throw new Error("onSimMessage: no subscription transport configured");
+    return this.subscribeFn(phoneId, cb, opts);
   }
 
   /** Upload a file to the presigned URL, then return its media key. */
   async uploadMedia(phoneId: string, kind: MediaKind, file: Blob, durationS?: number): Promise<string> {
     const contentType = file.type || (kind === "audio" ? "audio/ogg" : "image/jpeg");
-    const { url, key } = await this.simUploadUrl(phoneId, kind, contentType);
+    const { url, key } = await this.simUploadUrl(phoneId, kind, contentType, file.size);
     const put = await this.fetchImpl(url, { method: "PUT", headers: { "content-type": contentType }, body: file });
     if (!put.ok) throw new Error(`Upload failed (${put.status})`);
     registerMedia(key, { url: URL.createObjectURL(file), durationS, mimeType: contentType });

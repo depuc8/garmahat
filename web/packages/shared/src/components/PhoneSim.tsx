@@ -1,32 +1,30 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { SimClient } from "../client";
 import { buildTapInput, newRequestId } from "../payload";
-import type { SimMessage, SimPhone, SimSendInput } from "../types";
+import { optimisticMessage, threadReducer, type ThreadMessage } from "../thread";
+import type { SimPhone, SimSendInput } from "../types";
 import { MessageBubble } from "./Bubbles";
 import { Composer } from "./Composer";
 import { LocationPicker } from "./LocationPicker";
 
 export function useThread(client: SimClient, phoneId: string) {
-  const [messages, setMessages] = useState<SimMessage[]>([]);
-  const add = useCallback((m: SimMessage) => {
-    setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
-  }, []);
+  const [messages, dispatch] = useReducer(threadReducer, [] as ThreadMessage[]);
   useEffect(() => {
     let live = true;
-    client.simThread(phoneId).then((t) => { if (live) setMessages((prev) => {
-      const seen = new Set(t.map((m) => m.id));
-      return [...t, ...prev.filter((m) => !seen.has(m.id))];
-    }); }).catch(() => {});
-    const off = client.onSimMessage(phoneId, (m) => { if (live) add(m); });
+    const refetch = () => {
+      client.simThread(phoneId).then((t) => { if (live) dispatch({ type: "load", messages: t }); }).catch(() => {});
+    };
+    refetch();
+    const off = client.onSimMessage(phoneId, (m) => { if (live) dispatch({ type: "receive", message: m }); }, { onReconnect: refetch });
     return () => { live = false; off(); };
-  }, [client, phoneId, add]);
-  return { messages, add };
+  }, [client, phoneId]);
+  return { messages, dispatch };
 }
 
 export function PhoneSim({ client, phone, fullScreen = false }: {
   client: SimClient; phone: SimPhone; fullScreen?: boolean;
 }) {
-  const { messages, add } = useThread(client, phone.id);
+  const { messages, dispatch } = useThread(client, phone.id);
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -35,9 +33,16 @@ export function PhoneSim({ client, phone, fullScreen = false }: {
 
   const send = useCallback(async (input: SimSendInput) => {
     setError(null);
-    try { add(await client.simSend(input)); }
-    catch (e) { setError(e instanceof Error ? e.message : "Send failed"); }
-  }, [client, add]);
+    const clientRequestId = input.clientRequestId ?? newRequestId();
+    const withId = { ...input, clientRequestId };
+    dispatch({ type: "optimistic", message: optimisticMessage(withId) });
+    try {
+      dispatch({ type: "confirm", clientRequestId, message: await client.simSend(withId) });
+    } catch (e) {
+      dispatch({ type: "fail", clientRequestId });
+      setError(e instanceof Error ? e.message : "Send failed");
+    }
+  }, [client, dispatch]);
 
   const base = { phoneId: phone.id };
   const sendMedia = async (kind: "audio" | "image", file: Blob, durationS?: number) => {

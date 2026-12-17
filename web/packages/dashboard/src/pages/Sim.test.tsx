@@ -1,0 +1,52 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { setupServer } from "msw/node";
+import { SimClient } from "@garmahat/shared";
+import { handlers } from "../mocks/handlers";
+import { clearAll, subscribe } from "../mocks/store";
+import { SimPage } from "./Sim";
+
+const server = setupServer(...handlers);
+beforeAll(() => server.listen({ onUnhandledFrame: "bypass" }));
+afterEach(() => { cleanup(); clearAll(); });
+afterAll(() => server.close());
+
+const client = () => new SimClient({ endpoint: "http://localhost/graphql", subscribe });
+
+describe("simulator in mock mode", () => {
+  it("renders all six phones with the fixed banner", async () => {
+    render(<MemoryRouter><SimPage client={client()} /></MemoryRouter>);
+    await waitFor(() => expect(screen.getAllByRole("region", { name: /Simulated phone:/ })).toHaveLength(6));
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "Simulated phones. Messages enter the same AWS pipeline as WhatsApp (End User Messaging Social event format → SNS → SQS → Lambda).",
+    );
+  });
+
+  it("sends a text optimistically and shows the server echo once", async () => {
+    render(<MemoryRouter><SimPage client={client()} /></MemoryRouter>);
+    const riya = await screen.findByRole("region", { name: "Simulated phone: Riya" });
+    await userEvent.type(within(riya).getByLabelText("Message"), "help{enter}");
+    await waitFor(() => expect(riya.querySelectorAll('[data-kind="text"].gm-in')).toHaveLength(1));
+    expect(riya.querySelector(".gm-pending")).toBeNull();
+  });
+
+  it("uploads a photo (simUploadUrl → PUT → simSend with mediaKey)", async () => {
+    URL.createObjectURL = () => "blob:photo";
+    // jsdom Blobs cannot go through Node's fetch, so the S3 PUT is answered here; GraphQL still goes through MSW.
+    const puts: string[] = [];
+    const fetchImpl = ((url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).startsWith("https://sim-media.invalid/")) { puts.push(String(url)); return Promise.resolve(new Response(null, { status: 200 })); }
+      return fetch(url, init);
+    }) as typeof fetch;
+    render(<MemoryRouter><SimPage client={new SimClient({ endpoint: "http://localhost/graphql", subscribe, fetchImpl })} /></MemoryRouter>);
+    const riya = await screen.findByRole("region", { name: "Simulated phone: Riya" });
+    const input = riya.querySelector('input[type=file][accept="image/*"]') as HTMLInputElement;
+    await userEvent.upload(input, new File(["x"], "p.png", { type: "image/png" }), { applyAccept: false });
+    await waitFor(() => expect(riya.querySelectorAll('[data-kind="image"].gm-in')).toHaveLength(1));
+    expect(puts).toHaveLength(1);
+  });
+});
