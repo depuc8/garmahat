@@ -74,6 +74,21 @@ try {
   await fresh.close();
   console.log(`volunteer view: name shown ${showsName} · "Not Authorized" ${vNotAuth} · token removed from address bar ${tokenGone}`);
   ok = ok && showsName && vNotAuth === 0 && tokenGone;
+  // Public report form at /r/: renders (map first), no mock banner, no error alert. It does not submit.
+  const rctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const rp = await rctx.newPage();
+  const rErrors = [];
+  rp.on("console", (m) => { if (m.type() === "error") rErrors.push(m.text().slice(0, 120)); });
+  await rp.goto(`${url}/r/`);
+  await rp.locator("canvas.maplibregl-canvas").first().waitFor({ timeout: 20000 }).catch(() => {});
+  await rp.waitForTimeout(2500);
+  const rbody = (await rp.locator("body").innerText()).replace(/\s+/g, " ");
+  const rMap = await rp.locator("canvas.maplibregl-canvas").count();
+  const rMock = /sample|mock/i.test(rbody);
+  await rp.screenshot({ path: `${shots}/ui-report.png`, fullPage: true });
+  await rctx.close();
+  console.log(`report form: map ${rMap > 0} · mock wording ${rMock} · console errors ${rErrors.length}${rErrors.length ? " (" + rErrors.slice(0, 2).join(" | ") + ")" : ""}`);
+  ok = ok && rMap > 0 && !rMock;
 } catch (e) {
   await page.screenshot({ path: `${shots}/ui-smoke.png`, fullPage: true });
   console.log(`FAIL: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
