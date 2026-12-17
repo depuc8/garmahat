@@ -16,8 +16,9 @@ infra/node_modules/.installed: infra/package.json infra/package-lock.json
 	touch $@
 
 lint: infra/node_modules/.installed
-	$(UV) ruff check . ../tools/smoke ../tools/seed ../tools/scenario
-	$(UV) ruff format --check . ../tools/smoke ../tools/seed ../tools/scenario
+	$(UV) python ../tools/lint/no_photo_lint.py
+	$(UV) ruff check . ../tools/smoke ../tools/seed ../tools/scenario ../tools/lint/no_photo_lint.py
+	$(UV) ruff format --check . ../tools/smoke ../tools/seed ../tools/scenario ../tools/lint/no_photo_lint.py
 	npm --prefix infra run lint
 
 test test-fast: infra/node_modules/.installed
