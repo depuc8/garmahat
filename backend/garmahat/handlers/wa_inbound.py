@@ -10,7 +10,9 @@ from garmahat.adapters.delivery import deliver_once
 from garmahat.adapters.dynamo import CaseRepository
 from garmahat.adapters.eum_social import parse
 from garmahat.contracts.inbound_message import InboundMessage
+from garmahat.handlers import volunteer
 from garmahat.services import intake
+from garmahat.services.conversations import Conversations
 from garmahat.testing.clock import SystemClock
 
 
@@ -44,6 +46,12 @@ def encrypt_contact(number: str, digest: str) -> str | None:
 def handler(event: dict, context: object) -> dict:
     table, pepper, repo = _resources()
 
+    def route(message: InboundMessage) -> str | None:
+        if message.interactive and message.interactive.id.startswith(("O|", "Q|", "S|")):
+            volunteer.button(Conversations(repo, table), message, pepper, _key(message))
+            return None
+        return intake.handle(message, table=table, repo=repo, pepper=pepper)
+
     failed = []
     for record in event["Records"]:
         try:
@@ -55,7 +63,7 @@ def handler(event: dict, context: object) -> dict:
                     deliver_once(
                         table,
                         "INMSG#" + _key(message),
-                        lambda m=message: intake.handle(m, table=table, repo=repo, pepper=pepper),
+                        lambda m=message: route(m),
                     )
                 # Delivery status notifications are never conversations.
         except Exception:  # noqa: BLE001 - isolate SQS records, including intake failures

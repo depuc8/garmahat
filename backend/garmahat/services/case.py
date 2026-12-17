@@ -153,6 +153,10 @@ class CaseService:
         elif target == "DISPATCHING":
             if case.state in ("RESOLVED", "ASSIGNED", "ON_SITE"):
                 changes.update(dispatchEpoch=case.dispatch_epoch + 1, unassignedSince=at)
+                if case.state in ("ASSIGNED", "ON_SITE"):
+                    changes.update(
+                        round=None, roundUntil=None, escalateAt=None, noVolunteerUntil=None
+                    )
             if case.state == "RESOLVED":
                 guard = " AND closedAt > :cut"
                 params[":cut"] = stamp(now - timedelta(hours=6))

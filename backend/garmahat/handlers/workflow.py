@@ -13,6 +13,7 @@ from garmahat.contracts import EventEnvelope
 from garmahat.domain.entities import Case
 from garmahat.services import dispatch, workflow_intake
 from garmahat.services.case import CaseService
+from garmahat.services.conversations import Conversations
 from garmahat.services.workflow import repository
 
 
@@ -20,7 +21,12 @@ def apply(repo: CaseRepository, table: Any, event: dict) -> None:
     cid, action = event["caseId"], event["action"]
     meta = repo.read(cid)
     case = Case.model_validate(meta)
-    if case.event_seq != event["seen"] or case.dispatch_epoch != event["epoch"]:
+    if case.dispatch_epoch != event["epoch"]:
+        return
+    if case.event_seq != event["seen"]:
+        # Redelivery after commit: finish any unsent, still-pending invitations.
+        if action == "OFFER" and case.state in ("DISPATCHING", "ESCALATED"):
+            Conversations(repo, table).send_round(meta)
         return
     match action:
         case "INITIALIZE":
@@ -47,6 +53,7 @@ def apply(repo: CaseRepository, table: Any, event: dict) -> None:
             CaseService(repo).transition(case, envelope, target)
         case "OFFER":
             dispatch.offer_round(repo, case, meta)
+            Conversations(repo, table).send_round(repo.read(cid))
         case "FINISH_ROUND":
             dispatch.expire_round(repo, case, meta)
         case "ALERT":
