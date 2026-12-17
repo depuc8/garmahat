@@ -48,7 +48,9 @@ seed-sim:
 	@$(UV) python ../tools/seed/sim_phones.py
 
 smoke:
-	@$(UV) python ../tools/smoke/smoke.py
+	@out() { aws cloudformation describe-stacks --region ap-south-1 --stack-name Api --query "Stacks[0].Outputs[?OutputKey=='$$1'].OutputValue|[0]" --output text; }; \
+		APPSYNC_URL=$$(out GraphqlUrl) STAFF_USER_POOL_ID=$$(out StaffUserPoolId) SMOKE_CLIENT_ID=$$(out SmokeClientId) \
+		$(UV) python ../tools/smoke/smoke.py
 
 eval:
 	@$(UV) python -m evals.runner "$${MODEL:-stub}"
