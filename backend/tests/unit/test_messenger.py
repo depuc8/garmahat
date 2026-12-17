@@ -89,3 +89,23 @@ def test_text_shows_short_ref_but_buttons_keep_case_id() -> None:
     rendered = messenger.render(OutboundMessage(to, "volunteer.offer", "r1", params))
     assert "GM-0042" in rendered.payload["body"] and "01CASE" not in rendered.payload["body"]
     assert all("|01CASE|" in b["id"] for b in rendered.payload["buttons"])
+
+
+def test_closed_window_bed_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
+    import json
+
+    from garmahat.adapters import eum_social
+
+    client = Mock()
+    client.send_whatsapp_message.return_value = {"messageId": "sent"}
+    adapter = EumSocialAdapter(client, "origin", "v1", "media")
+    party = PartyRef("p", "caretaker", "whatsapp", "hi-Deva")
+    msg = OutboundMessage(party, "volunteer.bed_prompt", "k", {"shelter": "Women Shelter"})
+    monkeypatch.setattr(messenger, "whatsapp_number", lambda _: "mock")
+    monkeypatch.setattr(eum_social, "whatsapp_number", lambda _: "mock")
+    monkeypatch.setattr(messenger, "deliver_once", lambda table, key, deliver: deliver())
+    assert messenger.send(msg, None, {"whatsapp": adapter}) == "sent"
+    body = json.loads(client.send_whatsapp_message.call_args.kwargs["message"])
+    assert body["type"] == "template"
+    assert body["template"]["name"] == "gm_bed_prompt_v1"
+    assert body["template"]["components"][0]["parameters"][0]["text"] == "Women Shelter"
