@@ -51,3 +51,5 @@ jobs:
           corepack enable
           pnpm install --frozen-lockfile
           pnpm -r build
+          pnpm -r lint
+          pnpm -r test
