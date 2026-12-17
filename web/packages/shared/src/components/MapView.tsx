@@ -46,8 +46,14 @@ export function MapView({ marker, pins, onPick, height = 120, label = "Map" }: M
     let cleanup = () => {};
     void (async () => {
       try {
-        const [maplibregl] = await Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")]);
+        const [maplibregl, worker] = await Promise.all([
+          import("maplibre-gl"),
+          // MapLibre 6 loads a separate worker module next to its bundle; Vite only emits it when asked for its URL.
+          import("maplibre-gl/dist/maplibre-gl-worker.mjs?url"),
+          import("maplibre-gl/dist/maplibre-gl.css"),
+        ]);
         if (cancelled || !el.current) return;
+        maplibregl.setWorkerUrl(new URL(worker.default, window.location.href).href);
         const start = initial.current ?? PATNA_CENTER;
         // The many-pin dashboard map pans and zooms (but picks nothing); single-marker previews stay static.
         const pannable = interactive || manyPins;

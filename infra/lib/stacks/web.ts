@@ -10,7 +10,7 @@ export class WebStack extends Stack {
       platform: "WEB",
       // Single-page app: serve index.html for client-side routes such as /sim/phone/<id>.
       customRules: [{
-        source: "</^[^.]+$|\\.(?!(css|gif|ico|jpg|jpeg|js|png|txt|svg|woff|woff2|ttf|map|json|webp|mp3|ogg|wav)$)([^.]+$)/>",
+        source: "</^[^.]+$|\\.(?!(css|gif|ico|jpg|jpeg|js|mjs|png|txt|svg|woff|woff2|ttf|map|json|webp|mp3|ogg|wav)$)([^.]+$)/>",
         target: "/index.html",
         status: "200",
       }],
