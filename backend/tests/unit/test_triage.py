@@ -79,3 +79,12 @@ def test_components_and_thresholds() -> None:
     assert (s.vulnerability, s.exposure, s.score, s.level) == (40, 20, 100, "CRITICAL")
     triage.facts.people = []
     assert score(triage, weather()).vulnerability == 20
+
+
+def test_walkthrough_race_report_is_high_on_the_stub() -> None:
+    # tools/scenario/s2.py TEXT: shot 3 needs two first-round offers, which only HIGH or above sends.
+    text = "do buzurg log station ke bahar footpath par lete hain, baarish mein bheeg gaye, kambal nahi hai, kaanp rahe hain"
+    for celsius in (4, 10, 15):
+        result = score(scan(text), weather(celsius))
+        assert result.level in ("HIGH", "CRITICAL"), (celsius, result.score)
+        assert not result.red_flags
