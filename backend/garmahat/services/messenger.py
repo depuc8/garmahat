@@ -99,21 +99,10 @@ def voice_cut_notice(event: dict, context: object) -> None:
         if channel == "sim":
             adapter, number = SimAdapter(table), None
         else:
-            adapter = EumSocialAdapter(
-                boto3.client("socialmessaging"),
-                os.environ["WHATSAPP_ORIGIN"],
-                os.environ["WHATSAPP_META_VERSION"],
-                "",
-            )
-            number = (
-                boto3.client("kms")
-                .decrypt(
-                    KeyId=os.environ["NOTICE_PII_KEY_ARN"],
-                    CiphertextBlob=b64decode(report["noticePhoneEnc"]),
-                    EncryptionContext={"purpose": "voice-cut-notice", "reporterId": actor},
-                )["Plaintext"]
-                .decode()
-            )
+            # Older audio reports stored their own return number.
+            legacy = report.get("noticePhoneEnc")
+            cipher = legacy or repo.read_item(f"PARTY#{actor}")["phoneEnc"]
+            adapter, number = _whatsapp(actor, cipher, legacy=bool(legacy))
         send(
             OutboundMessage(party, "reporter.voice_cut", f"{rid}:voice_cut"),
             table,
@@ -122,3 +111,65 @@ def voice_cut_notice(event: dict, context: object) -> None:
         )
     except Exception:  # noqa: BLE001 - never expose message or recipient in task errors
         raise RuntimeError("Voice cut notice delivery failed") from None
+
+
+def _whatsapp(actor: str, ciphertext: str, *, legacy: bool = False) -> tuple[EumSocialAdapter, str]:
+    adapter = EumSocialAdapter(
+        boto3.client("socialmessaging"),
+        os.environ["WHATSAPP_ORIGIN"],
+        os.environ["WHATSAPP_META_VERSION"],
+        "",
+    )
+    number = (
+        boto3.client("kms")
+        .decrypt(
+            KeyId=os.environ["NOTICE_PII_KEY_ARN"],
+            CiphertextBlob=b64decode(ciphertext),
+            EncryptionContext={"purpose": "voice-cut-notice", "reporterId": actor}
+            if legacy
+            else {"purpose": "messaging", "partyId": actor},
+        )["Plaintext"]
+        .decode()
+    )
+    return adapter, number
+
+
+def contact(table: Any, party: dict, role: str, key: str, oid: str, params: dict) -> str:
+    pid, channel = party["id"], party["channel"]
+    receipt = f"{oid}:{key}:{pid}"
+    if channel == "whatsapp":
+        event = {"actor": pid, "role": role, "key": key, "receipt": receipt, "params": params}
+        result = boto3.client("lambda").invoke(
+            FunctionName=os.environ["MESSENGER_ARN"], Payload=json.dumps(event).encode()
+        )
+        if "FunctionError" in result:
+            raise RuntimeError("Message delivery failed")
+    if channel == "sim":
+        row = table.get_item(Key={"PK": f"SIMPHONE#{pid}", "SK": "META"}, ConsistentRead=True)[
+            "Item"
+        ]
+        recipient = PartyRef(pid, role, "sim", row["language"])
+        send(OutboundMessage(recipient, key, receipt, params), table, {"sim": SimAdapter(table)})
+    return CATALOGUE[key]["en"].format_map(params)
+
+
+def handler(event: dict, context: object) -> None:
+    if "reportId" in event:
+        return voice_cut_notice(event, context)
+    try:
+        repo = repository()
+        actor = event["actor"]
+        row = repo.read_item(f"PARTY#{actor}")
+        if not row.get("phoneEnc") or not os.environ["WHATSAPP_ORIGIN"]:
+            return
+        last = datetime.fromisoformat(row["lastMessageAt"])
+        if not window_open(last, repo.clock.now()):
+            return
+        party = PartyRef(actor, event["role"], "whatsapp", row["language"], last)
+        msg = OutboundMessage(party, event["key"], event["receipt"], event["params"])
+        adapter, number = _whatsapp(actor, row["phoneEnc"])
+        send(
+            msg, boto3.resource("dynamodb").Table(repo.table), {"whatsapp": adapter}, number=number
+        )
+    except Exception:  # noqa: BLE001 - do not expose message or recipient
+        raise RuntimeError("Message delivery failed") from None

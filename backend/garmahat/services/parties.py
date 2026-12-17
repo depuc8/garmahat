@@ -72,6 +72,9 @@ def resolve(
     if not sim:
         update += ", phoneHash = :hash, #role = if_not_exists(#role, :role)"
         values.update({":hash": digest, ":role": party.role})
+        if message.sender.phone_enc:
+            update += ", phoneEnc = if_not_exists(phoneEnc, :enc)"
+            values[":enc"] = message.sender.phone_enc
     write = {
         "TableName": repo.table,
         "Key": encode({"PK": pk, "SK": "META"}),

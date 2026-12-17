@@ -32,17 +32,24 @@ NEW_REPORT = re.compile(r"\b(ek\s+aur|dusra|another\s+one)\b|एक और|द�
 
 def on_case_event(event: EventEnvelope) -> None:
     """The outbox receipt is only completed after the start or callback succeeds."""
-    if not (arn := os.getenv("CASE_WORKFLOW_ARN")):
+    if not os.getenv("CASE_WORKFLOW_ARN"):
         return
     cid = event.payload["case_id"]
     if event.type != "case.created":
         workflow.request_signal(cid)
         return
     # Creation always starts epoch one, even if the original delivery is replayed.
+    start_epoch(cid, 1)
+
+
+def start_epoch(cid: str, epoch: int) -> None:
+    arn = os.environ["CASE_WORKFLOW_ARN"]
     client = boto3.client("stepfunctions")
     try:
         client.start_execution(
-            stateMachineArn=arn, name=f"{cid}-1", input=json.dumps({"caseId": cid, "epoch": 1})
+            stateMachineArn=arn,
+            name=f"{cid}-{epoch}",
+            input=json.dumps({"caseId": cid, "epoch": epoch}),
         )
     except client.exceptions.ExecutionAlreadyExists:
         pass
@@ -156,7 +163,7 @@ def record(
             reportId=report_id,
             channel=party.channel,
             **(
-                {"noticeLanguage": party.language, "noticePhoneEnc": message.sender.phone_enc}
+                {"noticeLanguage": party.language}
                 if message.kind == "audio" and party.channel != "web"
                 else {}
             ),
@@ -212,6 +219,8 @@ def handle(
         return None
     party, write = parties.resolve(table, repo, message, pepper)
     if party.role != "reporter":
+        if party.channel == "whatsapp":
+            repo.commit(write)
         return None
     event = record(message, party, write, table, repo, geocoder)
     cid = event.payload["case_id"]

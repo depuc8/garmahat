@@ -62,7 +62,7 @@ def _content(m: dict) -> dict:
 
 
 def parse(
-    raw: dict, pepper: bytes, encrypt: Callable[[str, str], str] | None = None
+    raw: dict, pepper: bytes, encrypt: Callable[[str, str], str | None] | None = None
 ) -> list[InboundMessage | EventEnvelope]:
     """Accept a single SQS record, SNS notification or unwrapped EUM event."""
     if "body" in raw:
@@ -95,7 +95,10 @@ def parse(
                     sender={
                         "phone_hash": digest,
                         "phone_enc": encrypt(number, digest)
-                        if encrypt and not sim and m["type"] == "audio"
+                        if encrypt
+                        and not sim
+                        and not FAKE.fullmatch(number)
+                        and m["type"] in ("audio", "text", "location", "interactive")
                         else None,
                     },
                     **_content(m),

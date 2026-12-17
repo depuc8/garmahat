@@ -18,6 +18,7 @@ const transcribeRegion = { StringEquals: { "aws:RequestedRegion": "ap-south-1" }
 export class CoreWorkflow extends Construct {
   readonly machine: sfn.StateMachine;
   readonly signal: lambda.Function;
+  readonly messenger: lambda.Function;
 
   constructor(scope: Construct, id: string, table: ddb.ITable, alerts: sns.ITopic, voice: VoiceResources) {
     super(scope, id);
@@ -78,7 +79,7 @@ export class CoreWorkflow extends Construct {
         DATA_KEY_ARN: voice.dataKey.keyArn, WHATSAPP_ORIGIN: origin },
     });
     const messenger = gmFunction(this, "VoiceMessenger", {
-      handler: "garmahat.services.messenger.voice_cut_notice",
+      handler: "garmahat.services.messenger.handler",
       environment: { ...environment, WHATSAPP_ORIGIN: origin, NOTICE_PII_KEY_ARN: voice.piiKey.keyArn,
         WHATSAPP_META_VERSION: this.node.tryGetContext("whatsappMetaVersion") ?? "v22.0" },
     });
@@ -87,7 +88,9 @@ export class CoreWorkflow extends Construct {
     voice.piiKey.grant(messenger, "kms:Decrypt");
     grant(decider, ["GetItem"], ["REPORT#*"]);
     grant(media, ["GetItem", "UpdateItem"], ["CASE#*", "REPORT#*"]);
-    grant(messenger, ["GetItem"], ["REPORT#*"]);
+    grant(messenger, ["GetItem"], ["REPORT#*", "PARTY#*"]);
+    this.messenger = messenger;
+    this.bindMessenger(worker);
     grant(messenger, ["GetItem", "PutItem", "UpdateItem"], ["OUTMSG#*"]);
     grant(messenger, ["PutItem"], ["SIMPHONE#*"]);
     const audio = voice.media.arnForObjects("media/*/*/audio");
@@ -189,10 +192,21 @@ export class CoreWorkflow extends Construct {
     }));
   }
 
+  bindMessenger(fn: lambda.Function) {
+    fn.addEnvironment("MESSENGER_ARN", this.messenger.functionArn);
+    fn.addToRolePolicy(new iam.PolicyStatement({
+      actions: ["lambda:InvokeFunction"], resources: [this.messenger.functionArn],
+    }));
+  }
+
   bindIntake(fn: lambda.Function) {
     fn.addEnvironment("CASE_WORKFLOW_ARN", this.machine.stateMachineArn);
-    fn.addEnvironment("CASE_SIGNAL_ARN", this.signal.functionArn);
     this.machine.grantStartExecution(fn);
+    this.bindSignal(fn);
+  }
+
+  bindSignal(fn: lambda.Function) {
+    fn.addEnvironment("CASE_SIGNAL_ARN", this.signal.functionArn);
     fn.addToRolePolicy(new iam.PolicyStatement({
       actions: ["lambda:InvokeFunction"], resources: [this.signal.functionArn],
     }));

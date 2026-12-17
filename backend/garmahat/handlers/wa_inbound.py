@@ -29,21 +29,25 @@ def _resources() -> tuple[Any, bytes, CaseRepository]:
     return table, secret["SecretString"].encode(), repo
 
 
-def encrypt_notice_phone(number: str, digest: str) -> str:
+def encrypt_contact(number: str, digest: str) -> str | None:
+    _, _, repo = _resources()
+    if repo.read_item(f"PARTY#{digest}").get("phoneEnc"):
+        return None
     result = boto3.client("kms").encrypt(
         KeyId=os.environ["NOTICE_PII_KEY_ARN"],
         Plaintext=number.encode(),
-        EncryptionContext={"purpose": "voice-cut-notice", "reporterId": digest},
+        EncryptionContext={"purpose": "messaging", "partyId": digest},
     )
     return b64encode(result["CiphertextBlob"]).decode()
 
 
 def handler(event: dict, context: object) -> dict:
     table, pepper, repo = _resources()
+
     failed = []
     for record in event["Records"]:
         try:
-            for message in parse(record, pepper, encrypt_notice_phone):
+            for message in parse(record, pepper, encrypt_contact):
                 if isinstance(message, InboundMessage):
                     if message.kind == "image":
                         intake.handle(message, table=table, repo=repo, pepper=pepper)
