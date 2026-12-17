@@ -35,7 +35,14 @@ class CaseService:
         return self.repo.get(case_id)
 
     def create(
-        self, case_id: str, event: EventEnvelope, *, night: str, awaiting: str | None = None
+        self,
+        case_id: str,
+        event: EventEnvelope,
+        *,
+        night: str,
+        awaiting: str | None = None,
+        location: dict | None = None,
+        related: tuple[dict, ...] = (),
     ) -> Case:
         if self.repo.read(case_id, f"EVENT_ID#{event.event_id}"):
             return self.repo.get(case_id)
@@ -55,7 +62,10 @@ class CaseService:
         writes = self._event(case, event, at, "NEW", fromState=None)
         writes.append(self.repo.put(f"REF#{case.short_ref}", caseId=case_id))
         item.update(type="Case", night=night, unassignedSince=at)
+        if event.type == "case.created":
+            item.update(lastContentAt=at, location=location or None)
         writes.append(self.repo.put(f"CASE#{case_id}", **item))
+        writes.extend(related)
         return self._apply(case_id, writes)
 
     def transition(
@@ -68,6 +78,7 @@ class CaseService:
         outcome: Outcome | None = None,
         survivor: Case | None = None,
         volunteer_id: str | None = None,
+        location: dict | None = None,
         related: tuple[dict, ...] = (),
     ) -> Case:
         """Omit target for a timeline-only event. Pass the snapshot used to decide."""
@@ -81,6 +92,12 @@ class CaseService:
         now = self.repo.clock.now()
         at = stamp(now)
         changes = {"state": target or case.state, "updatedAt": at}
+        if event.type == "case.content_added":
+            changes.update(lastContentAt=at)
+            if location:
+                changes.update(location=location)
+            if case.awaiting == ("LOCATION" if location else "CONTENT"):
+                changes.update(awaiting=None)
         guard, params = "", {}
         writes = []
         if target and (case.state in ("ASSIGNED", "ON_SITE") or target == "ASSIGNED"):

@@ -6,9 +6,11 @@ from typing import Any
 import boto3
 
 from garmahat.adapters.delivery import deliver_once
+from garmahat.adapters.dynamo import CaseRepository
 from garmahat.adapters.eum_social import parse
 from garmahat.contracts.inbound_message import InboundMessage
 from garmahat.services import intake
+from garmahat.testing.clock import SystemClock
 
 
 def _key(message: InboundMessage) -> str:
@@ -19,21 +21,24 @@ def _key(message: InboundMessage) -> str:
 
 
 @cache
-def _resources() -> tuple[Any, bytes]:
+def _resources() -> tuple[Any, bytes, CaseRepository]:
     secret = boto3.client("secretsmanager").get_secret_value(SecretId=os.environ["PEPPER_ARN"])
     table = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
-    return table, secret["SecretString"].encode()
+    repo = CaseRepository(boto3.client("dynamodb"), table.name, SystemClock())
+    return table, secret["SecretString"].encode(), repo
 
 
 def handler(event: dict, context: object) -> dict:
-    table, pepper = _resources()
+    table, pepper, repo = _resources()
     failed = []
     for record in event["Records"]:
         try:
             for message in parse(record, pepper):
                 if isinstance(message, InboundMessage):
                     deliver_once(
-                        table, "INMSG#" + _key(message), lambda m=message: intake.handle(m)
+                        table,
+                        "INMSG#" + _key(message),
+                        lambda m=message: intake.handle(m, table=table, repo=repo, pepper=pepper),
                     )
                 # Delivery status notifications are never conversations.
         except Exception:  # noqa: BLE001 - isolate SQS records, including intake failures

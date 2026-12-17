@@ -1,5 +1,9 @@
 import json
+import logging
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from threading import Barrier
 from typing import Any
 from unittest.mock import Mock
 from uuid import uuid4
@@ -8,13 +12,18 @@ import boto3
 import pytest
 from botocore.client import BaseClient
 from botocore.config import Config
+from ulid import ULID
 
 from garmahat.adapters import delivery
 from garmahat.adapters.channel import OutboundMessage, PartyRef
+from garmahat.adapters.dynamo import CaseRepository
+from garmahat.adapters.eum_social import parse
 from garmahat.adapters.fake import FakeAdapter
+from garmahat.adapters.geocode import AmazonLocationGeocoder, geohash7
 from garmahat.adapters.sim import SimAdapter, build_inbound_event
 from garmahat.handlers import sim_inject, wa_inbound
-from garmahat.services import messenger
+from garmahat.services import intake, messenger
+from garmahat.testing.clock import FakeClock
 
 pytestmark = pytest.mark.ddb
 PHONE = {"PK": "SIMPHONE#p", "SK": "META", "role": "reporter", "number": "+91 00000 00001"}
@@ -93,7 +102,7 @@ def test_inject_retry(table: Any) -> None:
 
 
 def test_partial_batch_and_double_tap(table: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(wa_inbound, "_resources", lambda: (table, b"test"))
+    monkeypatch.setattr(wa_inbound, "_resources", lambda: (table, b"test", Mock()))
     handle = Mock(side_effect=[TimeoutError, None, None])
     monkeypatch.setattr(wa_inbound.intake, "handle", handle)
 
@@ -117,3 +126,167 @@ def test_partial_batch_and_double_tap(table: Any, monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(delivery, "time", lambda: later)
     assert wa_inbound.handler({"Records": [text, text]}, None) == {"batchItemFailures": []}
     assert handle.call_count == 3
+
+
+TEXT = {"kind": "text", "text": "Help"}
+PIN = {"kind": "location", "location": {"lat": 25.6, "lng": 85.1}}
+VOICE = {"kind": "audio", "mediaKey": "sim/p/clip", "mimeType": "audio/ogg"}
+
+
+@pytest.fixture
+def clock(table: Any, ddb: BaseClient, monkeypatch: pytest.MonkeyPatch) -> FakeClock:
+    for item in (PHONE, dict(PHONE, PK="SIMPHONES", SK="PHONE#p")):
+        table.put_item(Item=item, ConditionExpression="attribute_not_exists(PK)")
+    clock = FakeClock()
+    repo = CaseRepository(ddb, table.name, clock)
+    monkeypatch.setattr(wa_inbound, "_resources", lambda: (table, b"test", repo))
+    return clock
+
+
+def inbound(data: dict) -> dict:
+    event = build_inbound_event(PHONE, data)
+    return {"messageId": event["messageId"], "body": json.dumps({"Message": json.dumps(event)})}
+
+
+def receive(*records: dict) -> None:
+    assert wa_inbound.handler({"Records": records}, None) == {"batchItemFailures": []}
+
+
+def items(table: Any, pk: str = "", sk: str = "") -> list[dict]:
+    rows = table.scan(ConsistentRead=True)["Items"]
+    return sorted(
+        [r for r in rows if r["PK"].startswith(pk) and r["SK"].startswith(sk)],
+        key=lambda r: r["SK"],
+    )
+
+
+def test_intake_burst(
+    table: Any, clock: FakeClock, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    caplog.set_level(logging.INFO)
+    events = []
+    monkeypatch.setattr(intake, "on_case_event", events.append)
+    first = inbound(TEXT)
+    receive(first, first, inbound(TEXT), inbound(TEXT))
+    [case] = items(table, "CASE#", "META")
+    assert (case["cityId"], case["night"], case["awaiting"]) == ("patna", "2026-12-16", "LOCATION")
+    assert case["eventSeq"] == 3
+    assert len(items(table, "CASE#", "EVT#")) == len(items(table, "REPORT#")) == 3
+    assert [e.type for e in events] == ["case.created", "case.content_added", "case.content_added"]
+    assert all(set(e.payload) == {"case_id", "report_id"} for e in events)
+    ack, ask = items(table, PHONE["PK"], "MSG#")
+    assert ack["direction"] == "out" and ack["caseRef"] == case["shortRef"]
+    assert json.loads(ack["payload"])["text"] == messenger.CATALOGUE["reporter.ack"]["en"]
+    assert ask["kind"] == "location_request"
+    assert json.loads(ask["payload"])["body"] == messenger.CATALOGUE["reporter.ask_location"]["en"]
+    assert "910000000001" not in caplog.text and PHONE["number"] not in caplog.text
+    clock.advance(600)
+    receive(inbound(TEXT))
+    assert len(items(table, "CASE#", "META")) == 1
+    clock.advance(601)
+    receive(inbound(TEXT), first)
+    assert len(items(table, "CASE#", "META")) == 2
+    assert len(events) == 5
+
+
+def test_pin_voice_and_new_reports(table: Any, clock: FakeClock) -> None:
+    clock.advance(9000)
+    receive(inbound(PIN))
+    [case] = items(table, "CASE#", "META")
+    assert case["awaiting"] == "CONTENT" and case["night"] == "2026-12-17"
+    assert case["location"]["address"] == "near 25.6,85.1"
+    assert len(case["location"]["geohash7"]) == 7
+    ack, ask = items(table, PHONE["PK"], "MSG#")
+    assert "30 days" in ack["payload"] and "What did you see?" in ask["payload"]
+    receive(inbound(VOICE))
+    [case] = items(table, "CASE#", "META")
+    assert "awaiting" not in case and case["eventSeq"] == 2
+    [voice] = [r for r in items(table, "REPORT#") if r["kind"] == "audio"]
+    assert voice["media"]["channel_media_id"] == "sim-sim/p/clip"
+    receive(inbound(dict(PIN, location={"lat": 25.61, "lng": 85.1})))
+    receive(inbound(dict(TEXT, text="Ek aur aadmi hai")))
+    assert len(items(table, "CASE#", "META")) == 3
+    [phone] = items(table, PHONE["PK"], "META")
+    assert phone["language"] == "hi-Latn"
+    assert "Shukriya" in items(table, PHONE["PK"], "MSG#")[-2]["payload"]
+
+
+def test_concurrent_create(table: Any, clock: FakeClock, monkeypatch: pytest.MonkeyPatch) -> None:
+    barrier = Barrier(2)
+    original = intake.CaseService.create
+
+    def race(self: Any, *args: Any, **kwargs: Any) -> Any:
+        barrier.wait(timeout=5)
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(intake.CaseService, "create", race)
+    with ThreadPoolExecutor(2) as pool:
+        list(pool.map(receive, [inbound(PIN), inbound(VOICE)]))
+    [case] = items(table, "CASE#", "META")
+    assert "awaiting" not in case and case["eventSeq"] == 2 and case["location"]
+    assert len(items(table, "REF#")) == 1
+
+
+def test_resume_after_commit(table: Any, clock: FakeClock, monkeypatch: pytest.MonkeyPatch) -> None:
+    hook = Mock(side_effect=[TimeoutError, None])
+    monkeypatch.setattr(intake, "on_case_event", hook)
+    record = inbound(TEXT)
+    assert wa_inbound.handler({"Records": [record]}, None)["batchItemFailures"]
+    later = delivery.time() + 120
+    monkeypatch.setattr(delivery, "time", lambda: later)
+    clock.advance(601)
+    receive(record)
+    assert hook.call_args_list[0] == hook.call_args_list[1]
+    _, pepper, repo = wa_inbound._resources()
+    [message] = parse(record, pepper)
+    intake.handle(message, table=table, repo=repo, pepper=pepper)
+    assert hook.call_count == 2
+    assert len(items(table, "CASE#", "EVT#")) == 1
+    assert len(items(table, PHONE["PK"], "MSG#")) == 2
+
+
+def test_whatsapp_party(table: Any, clock: FakeClock) -> None:
+    record = json.loads((Path(__file__).parents[1] / "fixtures/eum/text.json").read_text())
+    record["body"] = record["body"].replace("Help", "मदद")
+    receive(record)
+    [party] = items(table, "PARTY#")
+    assert party["PK"] == "PARTY#" + parse(record, b"test")[0].sender.phone_hash
+    assert party["language"] == "hi-Deva"
+    assert "910000000001" not in str(items(table))
+    assert not items(table, PHONE["PK"], "MSG#")
+
+
+def test_places_failure(table: Any, clock: FakeClock) -> None:
+    assert geohash7(42.6, -5.6) == "ezs42e4"
+    client = Mock()
+    client.reverse_geocode.side_effect = TimeoutError
+    [pin] = parse(inbound(PIN), b"test")
+    _, pepper, repo = wa_inbound._resources()
+    intake.handle(
+        pin, table=table, repo=repo, pepper=pepper, geocoder=AmazonLocationGeocoder(client)
+    )
+    client.reverse_geocode.assert_called_once_with(QueryPosition=[85.1, 25.6], MaxResults=1)
+    [case] = items(table, "CASE#", "META")
+    assert case["location"]["address"] == "near 25.6,85.1"
+
+
+def test_closed_case_and_privacy(
+    table: Any, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    events = []
+    monkeypatch.setattr(intake, "on_case_event", events.append)
+    receive(inbound(dict(TEXT, text="मदद " + PHONE["number"])))
+    [report] = items(table, "REPORT#")
+    assert report["text"] == "मदद [phone]"
+    assert PHONE["number"] not in events[0].model_dump_json()
+    ack, _ = items(table, PHONE["PK"], "MSG#")
+    assert json.loads(ack["payload"])["text"] == messenger.CATALOGUE["reporter.ack"]["hi-Deva"]
+
+    _, _, repo = wa_inbound._resources()
+    cancel = events[0].model_copy(update={"event_id": str(ULID()), "type": "case.cancelled"})
+    intake.CaseService(repo).transition(repo.get(report["caseId"]), cancel, "CANCELLED")
+    receive(inbound(VOICE))
+    assert len(items(table, "CASE#", "META")) == 2
+    ack, question = items(table, PHONE["PK"], "MSG#")[-2:]
+    assert json.loads(ack["payload"])["text"] == messenger.CATALOGUE["reporter.ack"]["hi-Deva"]
+    assert question["kind"] == "location_request"
