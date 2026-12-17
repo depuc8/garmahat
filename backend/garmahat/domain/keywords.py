@@ -31,6 +31,19 @@ class Triage:
     ask_resp: bool
     review_audio: bool
     flags: tuple[str, ...]
+    # A weak cue was found and no red flag: keeps the HIGH floor after the question is answered.
+    weak: bool = False
+
+
+def normalise(text: str) -> list[str]:
+    """Casefolded words with spelling variants merged."""
+    # Python's \b splits words at combining marks, including Hindi vowel signs.
+    normalized = unicodedata.normalize("NFC", text.casefold())
+    tokens = "".join(
+        c if c.isalnum() or c == "_" or unicodedata.category(c).startswith("M") else " "
+        for c in normalized
+    ).split()
+    return [VARIANTS.get(w, w) for w in tokens]
 
 
 def scan(
@@ -39,14 +52,9 @@ def scan(
     *,
     language: str | None = None,
     answering_resp: bool = False,
+    resp: str | None = None,
 ) -> Triage:
-    # Python's \b splits words at combining marks, including Hindi vowel signs.
-    normalized = unicodedata.normalize("NFC", text.casefold())
-    tokens = "".join(
-        c if c.isalnum() or c == "_" or unicodedata.category(c).startswith("M") else " "
-        for c in normalized
-    ).split()
-    words = [VARIANTS.get(w, w) for w in tokens]
+    words = normalise(text)
     vocab = set(words)
     padded = " " + " ".join(words) + " "
 
@@ -95,10 +103,14 @@ def scan(
         review = False
     if answering_resp and matches("nahi|नहीं|no"):
         data.update(responsive="no", follow_up_question=None)
+    # The reporter's answer to the RESP question: "no" adds the flag, "yes" clears the weak cue.
+    if resp in ("yes", "no"):
+        data.update(responsive=resp, follow_up_question=None)
     if data["responsive"] == "no":
         red.add("unresponsive")
-    ask = bool(vocab & WEAK) and not red
+    weak = bool(vocab & WEAK) and not red and resp != "yes"
+    ask = weak and resp is None
     if ask:
         data.update(missing_info=["responsive"], follow_up_question="RESP")
     facts = TriageOutput.model_validate(dict(data, medical_red_flags=sorted(red)))
-    return Triage(facts, ask, review, ("NEEDS_REVIEW",) if fallback else ())
+    return Triage(facts, ask, review, ("NEEDS_REVIEW",) if fallback else (), weak)

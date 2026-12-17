@@ -215,6 +215,20 @@ def handle(
         digest = hashlib.sha256(message.channel_message_id.encode()).hexdigest()
         logging.getLogger(__name__).info("media.image_discarded messageId=%s", digest)
         return None
+    fields = None
+    if message.kind == "button_reply" and message.interactive:
+        # F|<mode>|<case>|RESP|<Y|N|U>: the answer is stored as a report so triage re-runs.
+        parts = message.interactive.id.split("|")
+        if (
+            len(parts) != 5
+            or parts[0] != "F"
+            or parts[3] != "RESP"
+            or parts[4] not in ("Y", "N", "U")
+        ):
+            return None
+        title = message.interactive.title or parts[4]
+        message = message.model_copy(update={"kind": "text", "text": title})
+        fields = {"question": "RESP", "answer": parts[4]}
     if message.kind not in ("text", "location", "audio"):
         return None
     party, write = parties.resolve(table, repo, message, pepper)
@@ -222,7 +236,7 @@ def handle(
         if party.channel == "whatsapp":
             repo.commit(write)
         return None
-    event = record(message, party, write, table, repo, geocoder)
+    event = record(message, party, write, table, repo, geocoder, report_fields=fields)
     cid = event.payload["case_id"]
     if party.channel == "sim" and event.type == "case.created":
         case = repo.get(cid)

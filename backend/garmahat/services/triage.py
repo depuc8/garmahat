@@ -43,6 +43,7 @@ class TriageRequest:
     inputs: Inputs
     refs: InputRefs
     trigger: str = "initial"
+    resp: str | None = None  # the reporter's answer to the RESP follow-up, if any
 
 
 class TriageService:
@@ -100,7 +101,7 @@ class TriageService:
     def assess(self, request: TriageRequest, created_at: datetime) -> TriageRecord:
         start = monotonic()
         text = clean(request.text)
-        cues = scan(text, language=request.language)
+        cues = scan(text, language=request.language, resp=request.resp)
         result, errors = self.extract(
             {
                 "text": text[:4000],
@@ -114,7 +115,7 @@ class TriageService:
         )
         fallback = result.engine == "keyword"
         facts = TriageOutput.model_validate(result.output)
-        triage = scan(text, facts)
+        triage = scan(text, facts, resp=request.resp)
         facts = triage.facts
         if facts.medical_red_flags:
             if facts.report_kind == "not_a_report":

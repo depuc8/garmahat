@@ -34,7 +34,7 @@ def score(triage: Triage, inputs: Inputs, *, override: str | None = None) -> Sco
         level, reason = "CRITICAL", "red_flag"
     elif override is not None:
         level, reason = override, "coordinator_override"
-    elif (triage.ask_resp or triage.review_audio) and total < 55:
+    elif (triage.weak or triage.review_audio) and total < 55:
         level, reason = "HIGH", "fallback_floor"
     return ScoreBreakdown(
         vulnerability=vulnerability,

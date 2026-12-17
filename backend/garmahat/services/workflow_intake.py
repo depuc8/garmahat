@@ -11,7 +11,7 @@ from garmahat.config import CityConfig
 from garmahat.contracts import InputRefs, Inputs
 from garmahat.domain.entities import Case
 from garmahat.domain.keywords import scan
-from garmahat.services import messenger, parties
+from garmahat.services import medical, messenger, parties
 from garmahat.services.case import stamp
 from garmahat.services.triage import TriageRequest, TriageService
 
@@ -48,8 +48,10 @@ def initialize(repo: CaseRepository, case: Case) -> None:
 
 def triage(repo: CaseRepository, case: Case, version: int) -> None:
     cid, now = case.case_id, repo.clock.now()
-    ids = [row["reportId"] for row in repo.query(f"CASE#{cid}", "REPORT#")]
-    text = "\n".join(repo.read_item(f"REPORT#{rid}").get("text", "") for rid in ids)
+    rows = medical.reports(repo, cid)
+    ids = [row["reportId"] for row in rows]
+    text = "\n".join(row.get("text", "") for row in rows)
+    resp = medical.answer(rows, repo.read(cid).get("respAskedAt"))
     cues = scan(text).facts
     weather = min(
         repo.query(f"CITY#{case.city_id}", "WX#"), key=lambda r: r["apparentC"], default={}
@@ -68,7 +70,8 @@ def triage(repo: CaseRepository, case: Case, version: int) -> None:
         cues.report_script,
         inputs,
         InputRefs(report_ids=ids, weather_snapshot=weather.get("SK")),
-        "initial" if version == 1 else "new_report",
+        "initial" if version == 1 else "follow_up_answer" if resp else "new_report",
+        resp,
     )
     logging.getLogger(__name__).info("AI: stub caseId=%s", cid)
     TriageService(settings(repo, case).items).run(repo, request, expected_version=case.version)

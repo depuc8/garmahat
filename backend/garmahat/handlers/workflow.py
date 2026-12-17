@@ -11,7 +11,7 @@ from garmahat.adapters.delivery import deliver_once
 from garmahat.adapters.dynamo import CaseRepository, ConditionFailed
 from garmahat.contracts import EventEnvelope
 from garmahat.domain.entities import Case
-from garmahat.services import dispatch, workflow_intake
+from garmahat.services import dispatch, medical, workflow_intake
 from garmahat.services.case import CaseService
 from garmahat.services.conversations import Conversations
 from garmahat.services.workflow import repository
@@ -32,6 +32,8 @@ def apply(repo: CaseRepository, table: Any, event: dict) -> None:
         case "INITIALIZE":
             workflow_intake.initialize(repo, case)
         case "TRIAGE":
+            # The keyword scan, advice and alert come first and never depend on the model.
+            case = medical.advise(repo, table, case, meta)
             workflow_intake.triage(repo, case, int(meta.get("triageVersion", 0)) + 1)
         case "REMIND" | "GIVE_UP":
             workflow_intake.location_timeout(repo, table, case, final=action == "GIVE_UP")
