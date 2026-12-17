@@ -4,7 +4,7 @@ UV := uv run --locked --directory backend
 CDK := npm --prefix infra run --silent cdk --
 export AWS_REGION ?= ap-south-1
 
-.PHONY: dev lint test test-fast contracts synth diff deploy deploy-web smoke eval seed seed-sim walkthrough-reset scenario
+.PHONY: dev lint test test-fast contracts synth diff deploy deploy-web smoke eval seed seed-sim walkthrough-reset scenario smoke-ui
 
 dev:
 	@if podman container exists garmahat-ddb; then podman start garmahat-ddb; else \
@@ -57,3 +57,6 @@ walkthrough-reset scenario:
 
 deploy-web:
 	@tools/ops/deploy-web.sh
+
+smoke-ui:
+	@tools/ops/ui-smoke.sh

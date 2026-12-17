@@ -17,6 +17,7 @@ PHONES = [
     ("caretaker", "Shelter caretaker", "shelter", "+91 00000 00005", "hi-Deva"),
     ("meera", "Meera", "reporter", "+91 00000 00006", "en"),
     ("zz-smoke", "Smoke test", "reporter", "+91 00000 00099", "en"),
+    ("zz-ui", "UI smoke", "reporter", "+91 00000 00098", "en"),
 ]
 
 

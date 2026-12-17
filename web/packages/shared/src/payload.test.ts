@@ -41,3 +41,14 @@ describe("tap → simSend mapping", () => {
     });
   });
 });
+
+describe("parsePayload AWSJSON shapes", () => {
+  const text = { text: "hello" };
+  it.each([
+    ["object", text],
+    ["JSON string", JSON.stringify(text)],
+    ["double-encoded string", JSON.stringify(JSON.stringify(text))],
+  ])("reads a %s payload", (_label, payload) => {
+    expect(parsePayload({ kind: "text", payload: payload as unknown as string })).toEqual({ kind: "text", text: "hello" });
+  });
+});

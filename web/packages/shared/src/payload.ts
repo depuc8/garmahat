@@ -30,11 +30,15 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 }
 
 export function parsePayload(msg: Pick<SimMessage, "kind" | "payload">): SimPayload {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(msg.payload);
-  } catch {
-    return { kind: "unknown", raw: msg.payload };
+  // AWSJSON may arrive as an object (client-side parsing) or as a JSON string,
+  // possibly encoded twice by an older resolver; unwrap until it is an object.
+  let raw: unknown = msg.payload;
+  for (let i = 0; i < 2 && typeof raw === "string"; i++) {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      return { kind: "unknown", raw: msg.payload };
+    }
   }
   if (!isRecord(raw)) return { kind: "unknown", raw };
   const str = (k: string): string => (typeof raw[k] === "string" ? (raw[k] as string) : "");
