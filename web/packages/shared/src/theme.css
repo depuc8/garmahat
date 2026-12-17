@@ -60,3 +60,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .gm-rec { background: #5a1f1f; }
 .gm-input { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 99px; color: var(--text); padding: 6px 12px; }
 .gm-soon { max-width: 520px; margin: 20vh auto; text-align: center; padding: 0 16px; }
+
+/* Dashboard */
+.gm-pin { border: 2px solid #0e1116; padding: 0; cursor: pointer; display: block; }
+.gm-pin-case { width: 18px; height: 18px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
+.gm-pin-volunteer { width: 12px; height: 12px; border-radius: 50%; border-color: #e6e9ef; }
+.gm-pin-shelter { width: 14px; height: 14px; border-radius: 3px; }
+.gm-pin-selected { outline: 3px solid #fff; outline-offset: 2px; }
