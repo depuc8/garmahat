@@ -16,11 +16,16 @@ export function createApp(region: string = process.env.CDK_DEFAULT_REGION || dev
   Tags.of(app).add("project", "garmahat");
   Tags.of(app).add("stage", dev.stage);
   const props = { env: dev.env };
-  const { dataKey, phoneHashPepper, alarmTopic } = new FoundationStack(app, "Foundation", props).resources;
-  const data = new DataStack(app, "Data", { ...props, dataKey });
-  new ChannelsStack(app, "Channels", { ...props, table: data.resources.coreTable, dataKey, phoneHashPepper, alarmTopic });
+  const { resources: { dataKey, phoneHashPepper, alarmTopic } } = new FoundationStack(app, "Foundation", props);
+  const { resources: data } = new DataStack(app, "Data", { ...props, dataKey });
+  const channels = new ChannelsStack(app, "Channels", {
+    ...props, table: data.coreTable, dataKey, phoneHashPepper, alarmTopic,
+  });
+  const inboundTopic = channels.inboundTopic;
   new CoreStack(app, "Core", props);
-  new ApiStack(app, "Api", props);
+  new ApiStack(app, "Api", {
+    ...props, table: data.coreTable, dataKey, simMediaBucket: data.simMediaBucket, inboundTopic,
+  });
   new WebStack(app, "Web", props);
   new ObservabilityStack(app, "Observability", props);
   return app;

@@ -1,3 +1,102 @@
-import { Stack } from "aws-cdk-lib";
+import { resolve } from "node:path";
+import {
+  CfnOutput, CrossStackReferences, Duration, ReferenceStrength, Stack, StackProps, aws_appsync as appsync, aws_dynamodb as ddb,
+  aws_iam as iam, aws_kms as kms, aws_lambda as lambda,
+  aws_s3 as s3, aws_sns as sns,
+} from "aws-cdk-lib";
+import { Construct } from "constructs";
+import { createStaffPool } from "../constructs/api-auth";
+import { attachSimulatorResolvers } from "../constructs/api-resolvers";
+import { gmFunction } from "../constructs/core-function";
 
-export class ApiStack extends Stack {}
+export interface ApiStackProps extends StackProps {
+  readonly table: ddb.ITable;
+  readonly dataKey: kms.IKey;
+  readonly simMediaBucket: s3.IBucket;
+  readonly inboundTopic: sns.ITopic;
+}
+
+export class ApiStack extends Stack {
+  constructor(scope: Construct, id: string, props: ApiStackProps) {
+    super(scope, id, props);
+    CrossStackReferences.of(this).consume(ReferenceStrength.STRONG);
+    const userPool = createStaffPool(this);
+    const api = new appsync.GraphqlApi(this, "SimulatorApi", {
+      name: "garmahat-dev",
+      definition: appsync.Definition.fromFile(resolve(__dirname, "../../../contracts/graphql/schema.graphql")),
+      authorizationConfig: {
+        defaultAuthorization: { authorizationType: appsync.AuthorizationType.USER_POOL, userPoolConfig: { userPool } },
+        additionalAuthorizationModes: [{ authorizationType: appsync.AuthorizationType.IAM }],
+      },
+      xrayEnabled: true,
+      logConfig: { fieldLogLevel: appsync.FieldLogLevel.ERROR, excludeVerboseContent: true },
+    });
+
+    const inject = gmFunction(this, "SimInject", {
+      handler: "garmahat.handlers.sim_inject.handler",
+      environment: { INBOUND_TOPIC_ARN: props.inboundTopic.topicArn, TABLE_NAME: props.table.tableName },
+    });
+    inject.addToRolePolicy(new iam.PolicyStatement({
+      actions: ["sns:Publish"], resources: [props.inboundTopic.topicArn],
+    }));
+    props.dataKey.grant(inject, "kms:GenerateDataKey", "kms:Decrypt");
+    inject.addToRolePolicy(new iam.PolicyStatement({
+      actions: ["dynamodb:PutItem", "dynamodb:GetItem", "dynamodb:UpdateItem"],
+      resources: [props.table.tableArn],
+      conditions: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["SIMPHONE#*"] } },
+    }));
+
+    const upload = gmFunction(this, "SimUploadUrl", {
+      handler: "garmahat.handlers.sim_upload_url.handler",
+      environment: { SIM_MEDIA_BUCKET: props.simMediaBucket.bucketName },
+    });
+    upload.addToRolePolicy(new iam.PolicyStatement({
+      actions: ["s3:PutObject"], resources: [props.simMediaBucket.arnForObjects("sim-media/*")],
+    }));
+    props.dataKey.grant(upload, "kms:GenerateDataKey");
+
+    const tableRole = new iam.Role(this, "SimulatorQueryRole", {
+      assumedBy: new iam.ServicePrincipal("appsync.amazonaws.com"),
+    });
+    tableRole.addToPolicy(new iam.PolicyStatement({
+      actions: ["dynamodb:Query"], resources: [props.table.tableArn],
+    }));
+    // Use the L1 source to avoid the DynamoDB L2's broader read/write grants.
+    const tableSource = new appsync.CfnDataSource(this, "SimulatorTable", {
+      apiId: api.apiId, name: "SimulatorTable", type: "AMAZON_DYNAMODB",
+      serviceRoleArn: tableRole.roleArn,
+      dynamoDbConfig: { awsRegion: this.region, tableName: props.table.tableName },
+    });
+    tableSource.node.addDependency(tableRole);
+    attachSimulatorResolvers(
+      this, api, tableSource, api.addNoneDataSource("Local"),
+      api.addLambdaDataSource("Inject", inject), api.addLambdaDataSource("Upload", upload),
+    );
+
+    const publisher = gmFunction(this, "RealtimePublisher", {
+      handler: "garmahat.handlers.rt_publisher.handler",
+      environment: { APPSYNC_URL: api.graphqlUrl },
+      memorySize: 256,
+      timeout: Duration.seconds(10),
+    });
+    api.grantMutation(publisher, "publishSimMessage");
+    props.dataKey.grant(publisher, "kms:Decrypt");
+    const streamArn = props.table.tableStreamArn;
+    if (!streamArn) throw new Error("The simulator table must have a stream");
+    publisher.addToRolePolicy(new iam.PolicyStatement({
+      actions: ["dynamodb:DescribeStream", "dynamodb:GetRecords", "dynamodb:GetShardIterator", "dynamodb:ListStreams"],
+      resources: [streamArn],
+    }));
+    publisher.addEventSourceMapping("SimulatorStream", {
+      eventSourceArn: streamArn,
+      startingPosition: lambda.StartingPosition.TRIM_HORIZON,
+      parallelizationFactor: 1,
+      batchSize: 10,
+      reportBatchItemFailures: true,
+      filters: [lambda.FilterCriteria.filter({
+        eventName: ["INSERT"], dynamodb: { Keys: { SK: { S: [{ prefix: "MSG#" }] } } },
+      })],
+    });
+    new CfnOutput(this, "GraphqlUrl", { value: api.graphqlUrl });
+  }
+}

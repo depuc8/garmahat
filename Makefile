@@ -16,12 +16,12 @@ infra/node_modules/.installed: infra/package.json infra/package-lock.json
 	touch $@
 
 lint: infra/node_modules/.installed
-	$(UV) ruff check .
-	$(UV) ruff format --check .
+	$(UV) ruff check . ../tools/smoke
+	$(UV) ruff format --check . ../tools/smoke
 	npm --prefix infra run lint
 
 test test-fast: infra/node_modules/.installed
-	$(UV) pytest -q $(if $(filter test-fast,$@),-m 'not ddb')
+	$(UV) pytest -q tests ../tools/smoke $(if $(filter test-fast,$@),-m 'not ddb')
 	npm --prefix infra test
 
 contracts:
@@ -40,5 +40,8 @@ deploy: infra/node_modules/.installed
 		$(CDK) diff 2>&1 | tee "$$logs/diff-$$stamp.txt"; \
 		$(CDK) deploy --all --require-approval never 2>&1 | tee "$$logs/deploy-$$stamp.txt"
 
-deploy-web smoke eval seed walkthrough-reset scenario:
+smoke:
+	@$(UV) python ../tools/smoke/smoke.py
+
+deploy-web eval seed walkthrough-reset scenario:
 	@echo "$@ not implemented yet (Txx)"
