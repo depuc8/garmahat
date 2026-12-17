@@ -161,6 +161,8 @@ class CaseService:
                     changes.update(GSI1PK=f"OPEN#{case.city_id}")
         elif target == "ESCALATED":
             changes.update(escalatedAt=at)
+            if event.type == "case.escalate":
+                changes["alertPending"] = True
         elif target == "ASSIGNED":
             vol = event.actor.ref if actor == "volunteer" else volunteer_id
             if not vol:

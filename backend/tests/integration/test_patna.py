@@ -144,3 +144,118 @@ def test_patna_seed_and_weather(table: Any) -> None:
         assert (item["temperatureC"], item["apparentC"], item["tonightMinC"]) == (10.5, 8, 1)
         assert item["fetchedAt"] == "2026-12-17T13:00:00.000000Z"
         assert item["attribution"] == "Weather data by Open-Meteo.com (CC BY 4.0)"
+
+
+@pytest.mark.parametrize("eligible", [True, False])
+def test_dispatch_workflow(
+    table: Any, ddb: BaseClient, eligible: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+    from decimal import Decimal
+
+    from garmahat.adapters.channel import PartyRef
+    from garmahat.adapters.dynamo import ConditionFailed
+    from garmahat.contracts import InboundMessage
+    from garmahat.handlers.workflow import apply
+    from garmahat.services import dispatch, intake, workflow
+    from garmahat.services.case import stamp
+
+    clock = FakeClock()
+    repo = CaseRepository(ddb, table.name, clock)
+    config = Configuration.from_file(ROOT / "tools/seed/data/patna-config.json").config
+    config.timer_scale = Decimal("0.5")
+    config.timers.update(offerTtlS=20, maxRounds=2, roundSize=2)
+    repo.commit(
+        repo.put("CITY#patna", configVersion=1),
+        repo.put("CITY#patna", "CONFIG#1", **config.model_dump(by_alias=True)),
+    )
+    for index in range(6):
+        vid = f"v{index}"
+        repo.commit(
+            repo.put(
+                f"VOL#{vid}",
+                volunteerId=vid,
+                GSI2PK="ONDUTY#patna",
+                GSI2SK=vid,
+                cityId="other" if index == 0 else "patna",
+                activeCount=int(index == 1),
+                maxActive=1,
+                onDuty=eligible and index != 2,
+                lastPos={"lat": 25, "lng": 85 + index},
+                lastPosAt=stamp(clock.now()),
+            )
+        )
+    message = InboundMessage.model_validate(
+        {
+            "channel": "web",
+            "channel_message_id": "test",
+            "received_at": clock.now(),
+            "sender": {"phone_hash": None},
+            "kind": "text",
+            "text": "blanket",
+            "location": {"lat": 25, "lng": 85, "source": "browser"},
+        }
+    )
+    event = intake.record(
+        message,
+        PartyRef("id", "reporter", "web"),
+        repo.put("PARTY#id"),
+        table,
+        repo,
+        intake.DEFAULT_GEOCODER,
+    )
+    cid = event.payload["case_id"]
+    client = Mock()
+    client.publish.return_value = {"MessageId": "alert"}
+    monkeypatch.setenv("CASE_WORKFLOW_ARN", "machine")
+    monkeypatch.setenv("ALARM_TOPIC", "topic")
+    monkeypatch.setattr(boto3, "client", lambda _: client)
+    intake.publish(table, event)
+    intake.publish(table, event)
+    start = {"caseId": cid, "epoch": 1}
+    client.start_execution.assert_called_once_with(
+        stateMachineArn="machine", name=f"{cid}-1", input=json.dumps(start)
+    )
+
+    def run_action(action: str) -> None:
+        task = workflow.decision(repo, start)
+        assert task["action"] == action
+        apply(repo, table, task)
+        apply(repo, table, task)
+
+    for action in ("INITIALIZE", "TRIAGE", "DISPATCH", "OFFER"):
+        run_action(action)
+    if eligible:
+        for number in (1, 2):
+            task = workflow.decision(repo, start)
+            assert task["kind"] == "ROUND" and task["seconds"] == 10
+            prefix = f"OFFER#1#{number}#"
+            offers = list(repo.query(f"CASE#{cid}", prefix))
+            assert [o["volunteerId"] for o in offers] == ["v3", "v4"]
+            first = offers[0]
+            assert first["offerId"] == f"{cid}.1.{number}.v3"
+            assert first["rank"] == 1 and first["GSI4PK"] == "VOLPENDING#v3"
+            assert first["expiresAt"] == first["GSI4SK"] == task["deadline"]
+            with pytest.raises(ConditionFailed):
+                dispatch.expire_round(repo, repo.get(cid), repo.read(cid))
+            clock.advance(10)
+            run_action("FINISH_ROUND")
+            for offer in repo.query(f"CASE#{cid}", prefix):
+                assert offer["state"] == "EXPIRED" and "GSI4PK" not in offer
+            if number == 1:
+                run_action("OFFER")
+    run_action("ESCALATE")
+    run_action("ALERT")
+    assert repo.get(cid).state == "ESCALATED"
+    client.publish.assert_called_once_with(TopicArn="topic", Message=json.dumps(start))
+    if eligible:
+        run_action("OFFER")
+        case = repo.get(cid)
+        stale = repo.read(cid)
+        clock.advance(10)
+        repo.commit(repo.update(case, {"state": "ASSIGNED", "activeAssignment": 1}))
+        with pytest.raises(ConditionFailed):
+            dispatch.expire_round(repo, case, stale)
+        assert workflow.decision(repo, start)["action"] == "DONE"
+    else:
+        assert workflow.decision(repo, start)["kind"] == "NO_VOLUNTEER"

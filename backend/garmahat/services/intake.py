@@ -1,12 +1,15 @@
 """One transaction per inbound report, with replayable delivery after commit."""
 
 import hashlib
+import json
 import math
+import os
 import re
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import boto3
 from ulid import ULID
 
 from garmahat.adapters.channel import OutboundMessage, PartyRef
@@ -17,7 +20,7 @@ from garmahat.adapters.sim import SimAdapter
 from garmahat.contracts import EventEnvelope, InboundMessage
 from garmahat.domain.case_transitions import UNASSIGNED
 from garmahat.domain.entities import Case
-from garmahat.services import messenger, parties
+from garmahat.services import messenger, parties, workflow
 from garmahat.services.case import CaseService, stamp
 
 WINDOW = timedelta(minutes=10)
@@ -27,7 +30,21 @@ NEW_REPORT = re.compile(r"\b(ek\s+aur|dusra|another\s+one)\b|एक और|द�
 
 
 def on_case_event(event: EventEnvelope) -> None:
-    """Workflow integration point. Consumers deduplicate by event_id."""
+    """The outbox receipt is only completed after the start or callback succeeds."""
+    if not (arn := os.getenv("CASE_WORKFLOW_ARN")):
+        return
+    cid = event.payload["case_id"]
+    if event.type != "case.created":
+        workflow.request_signal(cid)
+        return
+    # Creation always starts epoch one, even if the original delivery is replayed.
+    client = boto3.client("stepfunctions")
+    try:
+        client.start_execution(
+            stateMachineArn=arn, name=f"{cid}-1", input=json.dumps({"caseId": cid, "epoch": 1})
+        )
+    except client.exceptions.ExecutionAlreadyExists:
+        pass
 
 
 def _distant(first: dict, point: dict) -> bool:
