@@ -8,7 +8,7 @@ import { dev } from "../../config/dev";
 const backend = resolve(__dirname, "../../../backend");
 
 function bundle(output: string): true {
-  const input = execFileSync("uv", ["export", "--locked", "--no-dev", "--no-emit-project"], {
+  const input = execFileSync("uv", ["export", "--color=never", "--locked", "--no-dev", "--no-emit-project"], {
     cwd: backend,
   });
   execFileSync("uv", [
