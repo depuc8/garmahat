@@ -11,6 +11,12 @@ from botocore.config import Config
 from botocore.exceptions import EndpointConnectionError
 
 
+def pytest_configure(config: pytest.Config) -> None:
+    config.addinivalue_line(
+        "markers", "race: long concurrency run (500 iterations), make test only"
+    )
+
+
 @pytest.fixture(scope="session")
 def ddb() -> Iterator[BaseClient]:
     endpoint = os.getenv("DYNAMODB_ENDPOINT", "http://localhost:8000")
