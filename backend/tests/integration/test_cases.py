@@ -163,3 +163,79 @@ def test_versioned_triage(service: CaseService) -> None:
     triage.run(repo, TriageRequest("cold", 2, "one man", "en", "latin", inputs, refs, "new_report"))
     assert repo.read("cold")["eventSeq"] == 3
     assert triage.run(repo, request) == first
+
+
+@pytest.mark.parametrize("kind", ["CONTENT", "LOCATION", "ROUND", "NO_VOLUNTEER"])
+@pytest.mark.parametrize("arm_first", [True, False])
+def test_race_9(service: CaseService, kind: str, arm_first: bool) -> None:
+    import json
+    from unittest.mock import Mock
+
+    from garmahat.services.workflow import arm, decision, signal
+
+    repo, client = service.repo, Mock()
+    case = service.create("c", event(1), night=NIGHT)
+    later = "2026-12-17T00:01:00.000000Z"
+    meta = dict(
+        state="NEW",
+        contentUntil=later,
+        locationUntil=later,
+        remindAt=later,
+        triageVersion=1,
+        location={"point": {}},
+        round=1,
+        maxRounds=3,
+    )
+    if kind == "CONTENT":
+        meta.update(awaiting=kind, triageVersion=0)
+    elif kind == "LOCATION":
+        meta.update(awaiting=kind, location=None)
+    elif kind == "ROUND":
+        meta.update(state="DISPATCHING", roundUntil=later, escalateAt=later)
+    else:
+        meta.update(state="ESCALATED", noVolunteerUntil=later)
+    repo.commit(repo.update(case, meta), repo.put("CASE#c", "OFFER#1#1#v", state="PENDING"))
+    task = dict(decision(repo, {"caseId": "c", "epoch": 1}), token="first")
+    assert task["kind"] == kind
+    if arm_first:
+        arm(repo, client, task)
+        arm(repo, client, task)
+        assert repo.read("c")["wait"] == dict(kind=kind, token="first", seen=task["seen"])
+    # A level change bumps eventSeq without changing state, epoch or round.
+    repo.commit(repo.update(repo.get("c"), {"state": meta["state"], "urgencyLevel": "HIGH"}))
+    signal("c", repo=repo, client=client)
+    if not arm_first:
+        arm(repo, client, task)
+    signal("c", repo=repo, client=client)
+    reason = "CASE_CHANGED" if arm_first else "EVENT_SEQ_MOVED"
+    client.send_task_success.assert_called_once_with(
+        taskToken="first", output=json.dumps({"event": reason})
+    )
+    assert "wait" not in repo.read("c")
+
+
+@pytest.mark.parametrize("code", ["InvalidToken", "TaskTimedOut", "TaskDoesNotExist", "Throttling"])
+def test_signal_cleanup(service: CaseService, code: str) -> None:
+    from unittest.mock import Mock
+
+    from botocore.exceptions import ClientError
+
+    from garmahat.services.workflow import arm, signal
+
+    repo, client = service.repo, Mock()
+    service.create("c", event(1), night=NIGHT)
+    task = dict(caseId="c", seen=1, token="old", kind="CONTENT")
+    arm(repo, client, task)
+    client.send_task_success.side_effect = ClientError({"Error": {"Code": code}}, "SendTaskSuccess")
+    if code == "Throttling":
+        with pytest.raises(ClientError):
+            signal("c", repo=repo, client=client)
+        assert repo.read("c")["wait"]["token"] == "old"
+        client.send_task_success.side_effect = lambda **_: arm(
+            repo, client, dict(task, token="new")
+        )
+        signal("c", repo=repo, client=client)
+        assert repo.read("c")["wait"]["token"] == "new"
+    else:
+        signal("c", repo=repo, client=client)
+        assert "wait" not in repo.read("c")
