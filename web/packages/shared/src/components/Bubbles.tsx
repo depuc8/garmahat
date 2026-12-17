@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { clampButtons, clampRows, parsePayload } from "../payload";
 import { mediaInfo } from "../media";
+import type { ThreadMessage } from "../thread";
 import type { SimMessage } from "../types";
 import { MapView } from "./MapView";
 
@@ -117,7 +118,7 @@ export function ImageBubble({ mediaKey }: { mediaKey: string }) {
   );
 }
 
-export function MessageBubble({ message, actions }: { message: SimMessage; actions: BubbleActions }) {
+export function MessageBubble({ message, actions }: { message: ThreadMessage; actions: BubbleActions }) {
   const p = parsePayload(message);
   let content;
   switch (p.kind) {
@@ -133,9 +134,11 @@ export function MessageBubble({ message, actions }: { message: SimMessage; actio
   }
   const time = new Date(message.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   return (
-    <div className={`gm-bubble gm-${message.direction}`} data-kind={message.kind}>
+    <div className={`gm-bubble gm-${message.direction}${message.pending ? " gm-pending" : ""}`} data-kind={message.kind}>
       {content}
       <time className="gm-time" dateTime={message.at}>{time}</time>
+      {message.pending && <span className="gm-meta"> · Sending…</span>}
+      {message.failed && <span className="gm-error" role="alert"> · Not sent</span>}
     </div>
   );
 }

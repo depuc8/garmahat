@@ -41,3 +41,7 @@ a { color: var(--accent); }
 .gm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .gm-table th, .gm-table td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); }
 .gm-timeline { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+
+.gm-signin { display: grid; gap: 12px; max-width: 320px; margin: 48px auto; }
+.gm-signin label { display: grid; gap: 4px; }
+.gm-signin input { padding: 8px; border-radius: 6px; border: 1px solid var(--border, #444); background: inherit; color: inherit; }

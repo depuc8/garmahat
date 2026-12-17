@@ -18,6 +18,7 @@ in the same pull request that adds it.
 | typescript | Apache-2.0 | Type checking |
 | eslint, @eslint/js, typescript-eslint, eslint-plugin-react-hooks, eslint-plugin-jsx-a11y | MIT | Linting |
 | @types/react, @types/react-dom | MIT | Type definitions |
+| aws-amplify (v6) | Apache-2.0 | Cognito sign-in and AppSync GraphQL/subscriptions client for the simulator |
 
 ## Data, maps and APIs
 
