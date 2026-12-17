@@ -15,6 +15,8 @@ api=$(outputs Api); web=$(outputs Web)
 export VITE_GRAPHQL_URL=$(pick "$api" GraphqlUrl)
 export VITE_USER_POOL_ID=$(pick "$api" StaffUserPoolId)
 export VITE_USER_POOL_CLIENT_ID=$(pick "$api" StaffWebClientId)
+# Dashboard pages stay on labelled sample data until the T18 resolvers are deployed; /sim is live.
+export VITE_DASH_MOCK="${VITE_DASH_MOCK:-1}"
 app_id=$(pick "$web" AmplifyAppId)
 
 zip_path=$("$repo/web/scripts/deploy-amplify.sh" | tail -1)

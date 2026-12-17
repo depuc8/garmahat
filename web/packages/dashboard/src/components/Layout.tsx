@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { statusChips, timersLabel, type SystemStatus } from "@garmahat/shared";
 import { useAlerts, useSound, useSystemStatus } from "../hooks";
+import { dashMocked } from "../client";
 
 export interface LayoutContext { status: SystemStatus | null; soundOn: boolean }
 
@@ -33,6 +34,7 @@ export function Layout() {
           <NavLink to="/sim">Phone simulator</NavLink>
         </nav>
         <StatusChips status={status.data} />
+        {dashMocked && <span className="gm-chip gm-chip-warn" role="note">Sample data: live dashboard API not deployed yet</span>}
         {status.error && <span className="gm-error" role="alert">{status.error}</span>}
         <button type="button" className="gm-btn gm-mute" aria-pressed={soundOn} onClick={toggleSound}>
           {soundOn ? "🔔 Escalation sound on" : "🔇 Escalation sound off"}
