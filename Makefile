@@ -36,6 +36,7 @@ diff: infra/node_modules/.installed
 	$(CDK) diff
 
 deploy: infra/node_modules/.installed
+	@tools/ops/check-resolvers.sh
 	@logs="$$HOME/garmahat-ops/logs"; mkdir -p "$$logs"; stamp=$$(date -u +%Y%m%dT%H%M%SZ); \
 		$(CDK) diff 2>&1 | tee "$$logs/diff-$$stamp.txt"; \
 		$(CDK) deploy --all --require-approval never 2>&1 | tee "$$logs/deploy-$$stamp.txt"

@@ -129,7 +129,9 @@ export function mapSnapshot(stash, mode, env) {
 }
 
 const startsWith = (item, prefix) => item.SK.startsWith(prefix);
-const latest = (items, rank) => items.reduce((best, item) => (best === null || rank(item) > rank(best) ? item : best), null);
+// APPSYNC_JS forbids passing user functions as arguments, so each "latest" is spelled out.
+const latestTriage = (items) => items.reduce((best, item) => (best === null || item.record.version > best.record.version ? item : best), null);
+const latestAssign = (items) => items.reduce((best, item) => (best === null || item.SK.slice(7) * 1 > best.SK.slice(7) * 1 ? item : best), null);
 
 function triageOf(record) {
   const out = record.output;
@@ -230,8 +232,8 @@ export function caseDetail(items, reportDocs) {
   const meta = items.find((item) => item.SK === 'META');
   if (!meta) return null;
   const summary = caseSummary(meta);
-  const record = latest(items.filter((item) => startsWith(item, 'TRIAGE#') && item.record), (item) => item.record.version);
-  const assign = latest(items.filter((item) => startsWith(item, 'ASSIGN#')), (item) => Number(item.SK.slice(7)));
+  const record = latestTriage(items.filter((item) => startsWith(item, 'TRIAGE#') && item.record));
+  const assign = latestAssign(items.filter((item) => startsWith(item, 'ASSIGN#')));
   const place = meta.location;
   return {
     id: summary.id,
@@ -300,7 +302,7 @@ export function systemStatus(weather, vars, env) {
   const fetched = weather.filter((item) => typeof item.fetchedAt === 'string').map((item) => env.parse(item.fetchedAt));
   const newest = fetched.reduce((best, at) => (best === null || at > best ? at : best), null);
   return {
-    timerScale: Number(vars.TIMER_SCALE),
+    timerScale: vars.TIMER_SCALE * 1, // APPSYNC_JS has no Number()
     testingMode: vars.TESTING_MODE === 'true',
     whatsappChannel: vars.WHATSAPP_CHANNEL,
     modelId: vars.MODEL_ID,
