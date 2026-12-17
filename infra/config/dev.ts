@@ -4,5 +4,6 @@ export const dev = {
   channel: { primary: "sim" },
   llm: { client: "stub", models: {} },
   timers: { scale: 1 },
+  simMediaOrigins: ["http://localhost:5173", "http://localhost:5174", "http://localhost:5175"],
   lambda: { architecture: "x86_64" },
 } as const;
