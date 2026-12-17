@@ -50,6 +50,11 @@ try {
     ['[aria-label="Chat with UI smoke"] .gm-audio', audioBefore], { timeout: 15000 }).then(() => true, () => false);
   const uploadErr = (await phone.innerText()).match(/malformed|Upload failed|\(\d{3}\)/i)?.[0] ?? "none";
   console.log(`voice upload: audio bubble ${audioOk} · upload error ${uploadErr}`);
+  // Every sent bubble must be confirmed by simSend: no "Sending…" left after 10 s.
+  const settled = await page.waitForFunction(
+    (sel) => ![...document.querySelectorAll(sel)].some((e) => e.textContent?.includes("Sending")),
+    '[aria-label="Chat with UI smoke"] .gm-meta', { timeout: 10000 }).then(() => true, () => false);
+  console.log(`sent bubbles confirmed: ${settled}`);
   await page.screenshot({ path: `${shots}/ui-smoke.png`, fullPage: true });
   // Dashboard: live data, signed in as a coordinator; no auth errors, no sample-data chip.
   await page.goto(`${url}/`);
@@ -63,7 +68,7 @@ try {
   await page.screenshot({ path: `${shots}/ui-dashboard.png`, fullPage: true });
   const errAlerts = await page.locator(".gm-error[role=alert]").count();
   console.log(`dashboard: case refs ${shortRefs} · "Not Authorized" ${notAuth} · "Sample data" ${sample} · error alerts ${errAlerts}`);
-  ok = audioOk && uploadErr === "none" && unsupported === 0 && notAuth === 0 && errAlerts === 0 && sample === 0 && shortRefs > 0;
+  ok = settled && audioOk && uploadErr === "none" && unsupported === 0 && notAuth === 0 && errAlerts === 0 && sample === 0 && shortRefs > 0;
   // Volunteer link: issue one for Priya through the dashboard UI, open it in a fresh context (never printed).
   await page.getByRole("button", { name: "Issue link for Priya" }).click();
   const dialog = page.getByRole("dialog", { name: /Sign-in link for Priya/ });
