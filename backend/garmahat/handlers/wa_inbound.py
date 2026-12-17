@@ -1,0 +1,42 @@
+import hashlib
+import os
+from functools import cache
+from typing import Any
+
+import boto3
+
+from garmahat.adapters.delivery import deliver_once
+from garmahat.adapters.eum_social import parse
+from garmahat.contracts.inbound_message import InboundMessage
+from garmahat.services import intake
+
+
+def _key(message: InboundMessage) -> str:
+    if reply := message.interactive:
+        identity = reply.id + (reply.context_message_id or "") + (message.sender.phone_hash or "")
+        return "wa:btn:" + hashlib.sha256(identity.encode()).hexdigest()
+    return "wa:" + message.channel_message_id
+
+
+@cache
+def _resources() -> tuple[Any, bytes]:
+    secret = boto3.client("secretsmanager").get_secret_value(SecretId=os.environ["PEPPER_ARN"])
+    table = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
+    return table, secret["SecretString"].encode()
+
+
+def handler(event: dict, context: object) -> dict:
+    table, pepper = _resources()
+    failed = []
+    for record in event["Records"]:
+        try:
+            for message in parse(record, pepper):
+                if isinstance(message, InboundMessage):
+                    deliver_once(
+                        table, "INMSG#" + _key(message), lambda m=message: intake.handle(m)
+                    )
+                # Delivery status notifications are never conversations.
+        except Exception:  # noqa: BLE001 - isolate SQS records, including intake failures
+            # Validation and SDK exceptions can include the entire webhook.
+            failed.append({"itemIdentifier": record["messageId"]})
+    return {"batchItemFailures": failed}
