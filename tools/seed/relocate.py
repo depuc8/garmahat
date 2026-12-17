@@ -1,8 +1,9 @@
 """Move already-seeded Patna places to the coordinates in data/*.json, keeping live state.
 
 The seed never overwrites (put_new). When fixture coordinates change, this updates only
-location, geohash, zone and zone index keys of existing shelters, supply points, hotspots
-zone centroids, and on-duty volunteers still at their seed pin. Beds, stock, versions and everything else are left as they are.
+location, geohash, zone and zone index keys of existing shelters, supply points, hotspots,
+zone centroids, and on-duty volunteers still at their seed pin. Beds, stock, versions and
+everything else are left as they are.
 """
 
 import json
