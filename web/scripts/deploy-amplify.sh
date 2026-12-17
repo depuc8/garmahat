@@ -17,6 +17,11 @@ pnpm --filter volunteer build
 rm -rf "$dash/dist/v"
 mkdir -p "$dash/dist/v"
 cp -r "$web_dir/packages/volunteer/dist/." "$dash/dist/v/"
+# The public report form is served from /r/ (VITE_REPORT_API_URL = stack output ReportApiUrl).
+pnpm --filter report build
+rm -rf "$dash/dist/r"
+mkdir -p "$dash/dist/r"
+cp -r "$web_dir/packages/report/dist/." "$dash/dist/r/"
 
 rm -f "$zip_path"
 # Zip the contents of dist/ (index.html at the archive root, as Amplify expects).

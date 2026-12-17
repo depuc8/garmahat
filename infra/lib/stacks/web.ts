@@ -16,6 +16,11 @@ export class WebStack extends Stack {
         target: "/v/index.html",
         status: "200",
       }, {
+        // Public report form lives under /r/ (hash routes for its status page).
+        source: "</^\\/r\\/[^.]*$/>",
+        target: "/r/index.html",
+        status: "200",
+      }, {
         source: "</^[^.]+$|\\.(?!(css|gif|ico|jpg|jpeg|js|mjs|png|txt|svg|woff|woff2|ttf|map|json|webp|mp3|ogg|wav)$)([^.]+$)/>",
         target: "/index.html",
         status: "200",

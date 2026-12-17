@@ -16,6 +16,7 @@ export VITE_GRAPHQL_URL=$(pick "$api" GraphqlUrl)
 export VITE_USER_POOL_ID=$(pick "$api" StaffUserPoolId)
 export VITE_USER_POOL_CLIENT_ID=$(pick "$api" StaffWebClientId)
 export VITE_VOL_USER_POOL_CLIENT_ID=$(pick "$api" VolunteerWebClientId)
+export VITE_REPORT_API_URL=$(pick "$api" ReportApiUrl)
 # Dashboard read resolvers are live since 17 Dec 13:20; VITE_DASH_MOCK=1 brings back labelled sample data.
 export VITE_DASH_MOCK="${VITE_DASH_MOCK:-0}"
 # Amazon Location browser key (restricted by referrer to the dashboard). It ends up in the public bundle by
