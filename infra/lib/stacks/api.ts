@@ -9,6 +9,8 @@ import { createStaffPool } from "../constructs/api-auth";
 import { attachSimulatorResolvers } from "../constructs/api-resolvers";
 import { DashboardStatus, attachDashboardResolvers, statusEnvironment } from "../constructs/dash-resolvers";
 import { gmFunction } from "../constructs/core-function";
+import { createVolunteerAuth } from "../constructs/volunteer-auth";
+import { attachVolunteerResolvers } from "../constructs/volunteer-resolvers";
 
 export interface ApiStackProps extends StackProps {
   readonly table: ddb.ITable;
@@ -16,6 +18,10 @@ export interface ApiStackProps extends StackProps {
   readonly simMediaBucket: s3.IBucket;
   readonly inboundTopic: sns.ITopic;
   readonly dashboard: DashboardStatus;
+  /** Volunteer web app URL that one-time links point to; the default is the Amplify main branch. */
+  readonly volunteerBaseUrl?: string;
+  /** Cities a coordinator without a `custom:cities` claim may act in. Dev has one city. */
+  readonly staffDefaultCities?: string;
 }
 
 export class ApiStack extends Stack {
@@ -23,12 +29,20 @@ export class ApiStack extends Stack {
     super(scope, id, props);
     CrossStackReferences.of(this).consume(ReferenceStrength.STRONG);
     const userPool = createStaffPool(this);
+    const volunteers = createVolunteerAuth(this, {
+      table: props.table, dataKey: props.dataKey, baseUrl: props.volunteerBaseUrl,
+      staffDefaultCities: props.staffDefaultCities,
+    });
     const api = new appsync.GraphqlApi(this, "SimulatorApi", {
       name: "garmahat-dev",
       definition: appsync.Definition.fromFile(resolve(__dirname, "../../../contracts/graphql/schema.graphql")),
       authorizationConfig: {
         defaultAuthorization: { authorizationType: appsync.AuthorizationType.USER_POOL, userPoolConfig: { userPool } },
-        additionalAuthorizationModes: [{ authorizationType: appsync.AuthorizationType.IAM }],
+        additionalAuthorizationModes: [
+          { authorizationType: appsync.AuthorizationType.IAM },
+          // Volunteers: the schema allows them only the operations marked cognito_groups ["volunteer"].
+          { authorizationType: appsync.AuthorizationType.USER_POOL, userPoolConfig: { userPool: volunteers.pool } },
+        ],
       },
       // AppSync JS has no config of its own: systemStatus and the report lookup read these.
       environmentVariables: { ...statusEnvironment(props.dashboard), TABLE_NAME: props.table.tableName },
@@ -83,6 +97,10 @@ export class ApiStack extends Stack {
     );
 
     attachDashboardResolvers(this, api, tableSource, local);
+    attachVolunteerResolvers(this, api, {
+      table: props.table, dataKey: props.dataKey,
+      issueLink: api.addLambdaDataSource("IssueLink", volunteers.issueLinkFunction),
+    });
     const publisher = gmFunction(this, "RealtimePublisher", {
       handler: "garmahat.handlers.rt_publisher.handler",
       environment: { APPSYNC_URL: api.graphqlUrl },

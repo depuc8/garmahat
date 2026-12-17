@@ -17,12 +17,12 @@ export const DASHBOARD_QUERIES = [
 
 // The pure mapping helpers are shared with the unit tests. AppSync accepts no local imports,
 // so each resolver carries a copy with the `export` keywords removed.
-const MAP = readFileSync(resolve(__dirname, "../resolvers/dash-map.js"), "utf8")
+export const MAP = readFileSync(resolve(__dirname, "../resolvers/dash-map.js"), "utf8")
   .replace(/^export /gm, "")
   .replace(/env\.parse\(/g, "util.time.parseISO8601ToEpochMilliSeconds(");
-const HEAD = "import { util, runtime } from '@aws-appsync/utils';\n";
+export const HEAD = "import { util, runtime } from '@aws-appsync/utils';\n";
 // APPSYNC_JS cannot call a function held in a variable, so env.parse( is rewritten to the util call in MAP.
-const ENV = "{ nowMs: util.time.nowEpochMilliSeconds() }";
+export const ENV = "{ nowMs: util.time.nowEpochMilliSeconds() }";
 const READ_ERROR = "if (ctx.error) util.error('Could not read dashboard data', ctx.error.type);";
 
 interface QuerySpec { index?: string; pk: string; pkValue: string; skPrefix?: string; key: string; consistent?: boolean }
