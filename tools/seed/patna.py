@@ -14,6 +14,7 @@ from ulid import ULID
 
 from garmahat.adapters.geocode import geohash7
 from garmahat.config import Configuration
+from garmahat.domain.seed_values import SEED_BAG, seed_free_beds
 
 DATA = Path(__file__).with_name("data")
 
@@ -70,7 +71,7 @@ def seed(table: Any) -> None:
             )
             if prefix == "SHELTER":
                 item.update(
-                    freeBeds=row["capacity"],
+                    freeBeds=seed_free_beds(row),
                     bedsSource="seed",
                     bedsUpdatedAt=seeded_at,
                     active=True,
@@ -120,7 +121,7 @@ def seed_volunteer(table: Any, city: str, row: dict, pin: dict, seeded_at: str) 
         "zones": [row["zoneId"]],
         "languages": ["hi", "en"],
         "travelMode": "WALKING",
-        "bag": {},
+        "bag": dict(SEED_BAG),
         "version": 1,
         "onDuty": row.get("onDuty", False),
     }

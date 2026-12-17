@@ -2,6 +2,7 @@ import { CrossStackReferences, ReferenceStrength, Stack, StackProps, aws_dynamod
 import { Construct } from "constructs";
 import { gmFunction } from "../constructs/core-function";
 import { CoreWorkflow, VoiceResources } from "../constructs/core-workflow";
+import { CoreOps } from "../constructs/core-ops";
 import { CoreWeather } from "../constructs/core-weather";
 
 interface CoreStackProps extends StackProps {
@@ -18,6 +19,7 @@ export class CoreStack extends Stack {
     CrossStackReferences.of(this).consume(ReferenceStrength.STRONG);
     gmFunction(this, "Hello", { handler: "garmahat.handlers.hello.handler" });
     this.workflow = new CoreWorkflow(this, "Workflow", props.table, props.alarmTopic, props.voice);
+    new CoreOps(this, "Ops", props.table, this.workflow.machine);
     new CoreWeather(this, "Weather", props.table);
   }
 }
