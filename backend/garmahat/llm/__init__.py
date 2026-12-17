@@ -34,9 +34,14 @@ class StubLlmClient:
     def extract(
         self, task: str, system: str, content: dict, output_model: type[BaseModel], timeout_s: float
     ) -> LlmResult:
-        if task != "triage":
+        if task == "bed_parser":
+            out = output_model.model_validate(
+                {"free_beds": None, "confidence": 0, "interpretation": "AI: stub"}
+            )
+        elif task == "triage":
+            out = output_model.model_validate(stub_triage(**content))
+        else:
             raise ValueError("unsupported stub task")
-        out = output_model.model_validate(stub_triage(**content))
         return LlmResult(out, out.model_dump_json(), "stub-llm/1.0", 0, 0, 0, "stub")
 
 

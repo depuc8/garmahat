@@ -65,6 +65,7 @@ class CityConfig(ConfigModel):
     timers: dict[str, PositiveInt]
     languages: list[Literal["hi-IN", "en-IN"]] = Field(min_length=1)
     shelter_rules: dict[str, list[str]]
+    recommendation_radius_m: PositiveInt = 5000
 
 
 class Configuration(ConfigModel):

@@ -147,6 +147,14 @@ export function attachVolunteerResolvers(scope: Construct, api: appsync.GraphqlA
     conditions: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["VOL#*", "CASE#*", "SIMPHONE#*", "OUTMSG#*"] } },
   }));
   fnOffers.addToRolePolicy(new iam.PolicyStatement({
+    actions: ["dynamodb:GetItem"], resources: [props.table.tableArn],
+    conditions: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["CITY#*", "SHELTER#*"] } },
+  }));
+  fnOffers.addToRolePolicy(new iam.PolicyStatement({
+    actions: ["dynamodb:Query"], resources: [props.table.tableArn + "/index/GSI2"],
+    conditions: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["SHELTER#*"] } },
+  }));
+  fnOffers.addToRolePolicy(new iam.PolicyStatement({
     actions: ["dynamodb:Query"], resources: [props.table.tableArn + "/index/GSI4"],
   }));
   fnOffers.addToRolePolicy(new iam.PolicyStatement({
