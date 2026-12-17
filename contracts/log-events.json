@@ -22,6 +22,7 @@
   "case.escalated",
   "case.reached",
   "case.resolved",
+  "outcome.recorded",
   "reporter.updated",
   "wait.armed",
   "wait.answered_at_once",

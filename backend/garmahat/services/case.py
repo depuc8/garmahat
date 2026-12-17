@@ -80,6 +80,7 @@ class CaseService:
         *,
         reason: str | None = None,
         outcome: Outcome | None = None,
+        stock_mismatch: bool = False,
         survivor: Case | None = None,
         volunteer_id: str | None = None,
         location: dict | None = None,
@@ -151,6 +152,8 @@ class CaseService:
             ):
                 raise ValueError("matching outcome required")
             changes.update(outcomes=outcome.codes)
+            if stock_mismatch:
+                changes.update(flags=sorted({*case.flags, "STOCK_MISMATCH"}))
         elif target == "DISPATCHING":
             if case.state in ("RESOLVED", "ASSIGNED", "ON_SITE"):
                 changes.update(dispatchEpoch=case.dispatch_epoch + 1, unassignedSince=at)

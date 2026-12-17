@@ -4,8 +4,12 @@ from typing import Any
 import boto3
 
 from garmahat.contracts import InboundMessage
-from garmahat.services import parties, workflow
+from garmahat.services import messenger, parties, workflow
 from garmahat.services.conversations import OFFER_ID, REASONS, Conversations
+
+OUTCOME_CODES = {
+    row["id"].split("|")[-1] for row in messenger.CATALOGUE["volunteer.outcome"]["rows"]
+}
 
 
 def button(service: Conversations, msg: InboundMessage, pepper: bytes, request: str) -> None:
@@ -20,7 +24,9 @@ def button(service: Conversations, msg: InboundMessage, pepper: bytes, request: 
                 return
             if code not in (REASONS if prefix == "Q" else ("A", "P")):
                 return
-        case ["S" as prefix, "R", cid, epoch, "REACHED" | "CANTFIND" | "RELEASE" as code]:
+        case ["S" | "U" as prefix, "R", cid, epoch, code]:
+            if code not in (OUTCOME_CODES if prefix == "U" else ("REACHED", "CANTFIND", "RELEASE")):
+                return
             if not re.fullmatch(r"[\w-]+", cid, re.ASCII) or not re.fullmatch("[1-9][0-9]*", epoch):
                 return
             vid = repo.read(cid, f"ASSIGN#{epoch}").get("volunteerId")
@@ -40,6 +46,8 @@ def button(service: Conversations, msg: InboundMessage, pepper: bytes, request: 
     try:
         if prefix == "S":
             service.assignment(vid, cid, code, int(epoch))
+        elif prefix == "U":
+            service.record_outcome(vid, cid, [code], epoch=int(epoch))
         elif prefix == "Q":
             service.reason(oid, code)
         else:
@@ -69,6 +77,15 @@ def resolve(service: Conversations, event: dict) -> Any:
             )
         case "markReached":
             return service.assignment(vid, args["caseId"], "REACHED")
+        case "recordOutcome":
+            return service.record_outcome(
+                vid,
+                args["caseId"],
+                args["codes"],
+                items=args.get("itemsGiven"),
+                shelter_id=args.get("shelterId"),
+                note=args.get("note"),
+            )
         case _:
             raise PermissionError
 

@@ -149,8 +149,12 @@ export function attachVolunteerResolvers(scope: Construct, api: appsync.GraphqlA
   fnOffers.addToRolePolicy(new iam.PolicyStatement({
     actions: ["dynamodb:Query"], resources: [props.table.tableArn + "/index/GSI4"],
   }));
+  fnOffers.addToRolePolicy(new iam.PolicyStatement({
+    actions: ["dynamodb:PutItem"], resources: [props.table.tableArn],
+    conditions: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["HOLDER#VOL#*"] } },
+  }));
   const offers = api.addLambdaDataSource("VolunteerOffersSource", fnOffers);
-  for (const fieldName of ["respondToOffer", "markReached"]) {
+  for (const fieldName of ["respondToOffer", "markReached", "recordOutcome"]) {
     offers.createResolver(fieldName, { typeName: "Mutation", fieldName });
   }
   for (const fieldName of ["pendingOffers", "activeCase"]) {

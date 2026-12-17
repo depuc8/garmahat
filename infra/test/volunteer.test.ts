@@ -168,9 +168,10 @@ test("offer fields use the shared service and can invoke only the signal and mes
     .toEqual([env.MESSENGER_ARN, env.CASE_SIGNAL_ARN]);
   expect(text(statements)).not.toContain("states:");
   expect(text(statements)).toContain("/index/GSI4");
-  for (const field of ["respondToOffer", "markReached", "pendingOffers", "activeCase"]) {
+  expect(statements.find(s => text(s).includes("HOLDER#VOL#*"))?.Action).toBe("dynamodb:PutItem");
+  for (const field of ["respondToOffer", "markReached", "recordOutcome", "pendingOffers", "activeCase"]) {
     t.hasResourceProperties("AWS::AppSync::Resolver", {
-      FieldName: field, TypeName: ["respondToOffer", "markReached"].includes(field) ? "Mutation" : "VolunteerSelf",
+      FieldName: field, TypeName: ["respondToOffer", "markReached", "recordOutcome"].includes(field) ? "Mutation" : "VolunteerSelf",
       DataSourceName: "VolunteerOffersSource",
     });
   }

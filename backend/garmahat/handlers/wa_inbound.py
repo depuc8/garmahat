@@ -47,7 +47,7 @@ def handler(event: dict, context: object) -> dict:
     table, pepper, repo = _resources()
 
     def route(message: InboundMessage) -> str | None:
-        if message.interactive and message.interactive.id.startswith(("O|", "Q|", "S|")):
+        if message.interactive and message.interactive.id.startswith(("O|", "Q|", "S|", "U|")):
             volunteer.button(Conversations(repo, table), message, pepper, _key(message))
             return None
         return intake.handle(message, table=table, repo=repo, pepper=pepper)
