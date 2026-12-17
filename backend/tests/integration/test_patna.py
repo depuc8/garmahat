@@ -97,7 +97,7 @@ def test_patna_seed_and_weather(table: Any) -> None:
                 assert set(row["stock"]) == set(config.config.items)
 
     phones = {r["PK"].split("#")[1]: r for r in rows if r["PK"].startswith("SIMPHONE#")}
-    assert set(phones) == {"riya", "aman", "neha", "kabir", "caretaker", "meera", "zz-smoke"}
+    assert set(phones) == {"riya", "aman", "neha", "kabir", "caretaker", "meera", "zz-smoke", "zz-ui"}
     repo = CaseRepository(table.meta.client, table.name, FakeClock())
     for phone_id in ("aman", "neha", "kabir"):
         phone = phones[phone_id]
