@@ -292,3 +292,53 @@ def test_closed_case_and_privacy(
     ack, question = items(table, PHONE["PK"], "MSG#")[-2:]
     assert json.loads(ack["payload"])["text"] == messenger.CATALOGUE["reporter.ack"]["hi-Deva"]
     assert question["kind"] == "location_request"
+
+
+@pytest.mark.parametrize("pin", [True, False])
+def test_workflow_intake(table: Any, clock: FakeClock, ddb: BaseClient, pin: bool) -> None:
+    from decimal import Decimal
+
+    from garmahat.config import Configuration
+    from garmahat.services.workflow import decision
+    from garmahat.services.workflow_intake import initialize, location_timeout, triage
+
+    path = Path(__file__).resolve().parents[3] / "tools/seed/data/patna-config.json"
+    config = Configuration.from_file(path).config
+    config.timer_scale = Decimal("0.1")
+    repo = CaseRepository(ddb, table.name, clock)
+    repo.commit(
+        repo.put("CITY#patna", configVersion=1),
+        repo.put("CITY#patna", "CONFIG#1", **config.model_dump(by_alias=True)),
+    )
+    receive(inbound(PIN if pin else TEXT))
+    cid = items(table, "CASE#", "META")[0]["caseId"]
+    event = {"caseId": cid, "epoch": 1}
+    initialize(repo, repo.get(cid))
+    if pin:
+        assert decision(repo, event)["seconds"] == 3
+        clock.advance(3)
+    assert decision(repo, event)["action"] == "TRIAGE"
+    triage(repo, repo.get(cid), 1)
+    record = repo.read(cid, "TRIAGE#1")["record"]
+    assert record["engine"] == "stub"
+    assert record["score_breakdown"]["level"] == repo.read(cid)["urgencyLevel"]
+    if pin:
+        assert record["score_breakdown"]["level_reason"] == "fallback_floor"
+        assert decision(repo, event)["action"] == "DISPATCH"
+        receive(inbound({"kind": "text", "text": "unresponsive"}))
+        assert decision(repo, event)["action"] == "TRIAGE"
+        triage(repo, repo.get(cid), 2)
+        assert repo.read(cid)["urgencyLevel"] == "CRITICAL"
+        assert len(repo.read(cid, "TRIAGE#2")["record"]["input_refs"]["report_ids"]) == 2
+    else:
+        assert decision(repo, event)["seconds"] == 12
+        clock.advance(12)
+        assert decision(repo, event)["action"] == "REMIND"
+        location_timeout(repo, table, repo.get(cid), final=False)
+        assert len(items(table, PHONE["PK"], "MSG#")) == 3
+        assert decision(repo, event)["seconds"] == 168
+        clock.advance(168)
+        assert decision(repo, event)["action"] == "GIVE_UP"
+        location_timeout(repo, table, repo.get(cid), final=True)
+        assert decision(repo, event)["action"] == "DONE"
+        assert "NEEDS_REVIEW" in repo.get(cid).flags

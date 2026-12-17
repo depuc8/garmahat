@@ -1,5 +1,6 @@
 """Conditional case writes using an injected low-level DynamoDB client."""
 
+from collections.abc import Iterator
 from random import uniform
 from uuid import uuid4
 
@@ -23,9 +24,30 @@ class CaseRepository:
         self.client, self.table, self.clock = client, table, clock
 
     def read(self, case_id: str, sk: str = "META") -> dict:
-        key = encode({"PK": f"CASE#{case_id}", "SK": sk})
+        return self.read_item(f"CASE#{case_id}", sk)
+
+    def read_item(self, pk: str, sk: str = "META") -> dict:
+        key = encode({"PK": pk, "SK": sk})
         row = self.client.get_item(TableName=self.table, Key=key, ConsistentRead=True)
         return {k: TypeDeserializer().deserialize(v) for k, v in row.get("Item", {}).items()}
+
+    def query(self, pk: str, prefix: str, *, index: str | None = None) -> Iterator[dict]:
+        keys = index or ""
+        condition = f"{keys}PK = :pk"
+        values = {":pk": pk}
+        if prefix:
+            condition += f" AND begins_with({keys}SK, :sk)"
+            values[":sk"] = prefix
+        pages = self.client.get_paginator("query").paginate(
+            TableName=self.table,
+            KeyConditionExpression=condition,
+            ExpressionAttributeValues=encode(values),
+            **({"IndexName": index} if index else {"ConsistentRead": True}),
+        )
+        decoder = TypeDeserializer()
+        for page in pages:
+            for row in page["Items"]:
+                yield {k: decoder.deserialize(v) for k, v in row.items()}
 
     def get(self, case_id: str) -> Case:
         return Case.model_validate(self.read(case_id))
