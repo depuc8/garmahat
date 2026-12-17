@@ -8,8 +8,10 @@ import pytest
 
 from garmahat.services.offers import (
     ClaimConflict,
+    ClaimInvariantError,
     ClaimOutcome,
     OfferNotFound,
+    WithdrawReason,
     parse_offer_id,
     request_token,
 )
@@ -59,7 +61,7 @@ def test_duplicate_after_commit_is_a_no_op(world: World) -> None:
     offer = world.offer(case, vid)
     assert claim(world, offer).outcome is ClaimOutcome.WON
     again = claim(world, offer)
-    assert again.outcome is ClaimOutcome.DUPLICATE
+    assert again.outcome is ClaimOutcome.ALREADY_WON
     c = world.get(f"CASE#{case}")
     assert (c["eventSeq"], world.volunteer_item(vid)["activeCount"]) == (2, 1)
 
@@ -74,26 +76,34 @@ def set_state(w: World, case: str, vid: str, state: str) -> None:
     )
 
 
-def test_row1_accepted_between_read_and_write_is_duplicate(world: World, caplog) -> None:
+def test_row1_accepted_between_read_and_write_is_already_won(world: World, caplog) -> None:
     case, vid = world.case(), world.volunteer()
     offer = world.offer(case, vid)
     # Forced interleaving: the read sees PENDING, then another tap commits before our write.
     world.svc.hook = lambda point, oid: set_state(world, case, vid, "ACCEPTED")
     with caplog.at_level(logging.INFO, "garmahat.offers"):
         result = claim(world, offer)
-    assert result.outcome is ClaimOutcome.DUPLICATE
+    assert result.outcome is ClaimOutcome.ALREADY_WON
     assert result.cancellation_reasons[0] == "ConditionalCheckFailed"
     assert "claim.duplicate" in caplog.text
     assert world.get(f"CASE#{case}")["state"] == "DISPATCHING"
 
 
-@pytest.mark.parametrize("state", ["EXPIRED", "WITHDRAWN", "LOST_RACE", "PASSED"])
+LATE = {
+    "EXPIRED": ClaimOutcome.OFFER_EXPIRED,
+    "WITHDRAWN": ClaimOutcome.OFFER_WITHDRAWN,
+    "PASSED": ClaimOutcome.OFFER_WITHDRAWN,
+    "LOST_RACE": ClaimOutcome.LOST_RACE,
+}
+
+
+@pytest.mark.parametrize("state", LATE)
 def test_row2_late_accept_on_closed_offer(world: World, state: str, caplog) -> None:
     case, vid = world.case(), world.volunteer()
     offer = world.offer(case, vid, state=state)
     with caplog.at_level(logging.INFO, "garmahat.offers"):
         result = claim(world, offer)
-    assert result.outcome is ClaimOutcome.LATE and world.state(offer) == state
+    assert result.outcome is LATE[state] and world.state(offer) == state
     assert "claim.late" in caplog.text
     assert world.get(f"CASE#{case}")["state"] == "DISPATCHING"
 
@@ -101,7 +111,7 @@ def test_row2_late_accept_on_closed_offer(world: World, state: str, caplog) -> N
 def test_row3_pending_but_past_expiry_becomes_expired(world: World) -> None:
     case, vid = world.case(), world.volunteer()
     offer = world.offer(case, vid, ttl=-1)
-    assert claim(world, offer).outcome is ClaimOutcome.LATE
+    assert claim(world, offer).outcome is ClaimOutcome.OFFER_EXPIRED
     assert world.state(offer) == "EXPIRED"
     assert "GSI4PK" not in world.get(f"CASE#{case}", f"OFFER#1#1#{vid}")
 
@@ -131,7 +141,7 @@ def test_row5_case_gone(world: World, case_state: str, case_epoch: int) -> None:
     case, vid = world.case(case_state, epoch=case_epoch), world.volunteer()
     offer = world.offer(case, vid)
     result = claim(world, offer)
-    assert result.outcome is ClaimOutcome.CASE_GONE and world.state(offer) == "WITHDRAWN"
+    assert result.outcome is ClaimOutcome.CASE_CLOSED and world.state(offer) == "WITHDRAWN"
     assert world.volunteer_item(vid)["activeCount"] == 0
 
 
@@ -141,7 +151,7 @@ def test_row6_busy_names_the_held_case(world: World) -> None:
     case = world.case()
     offer = world.offer(case, vid)
     result = claim(world, offer)
-    assert result.outcome is ClaimOutcome.BUSY and result.busy_short_ref == "GM-0099"
+    assert result.outcome is ClaimOutcome.AT_CAPACITY and result.busy_short_ref == "GM-0099"
     assert world.state(offer) == "WITHDRAWN"
     c = world.get(f"CASE#{case}")  # The transaction is atomic: nothing else changed.
     assert (c["state"], c["eventSeq"], "activeAssignment" in c) == ("DISPATCHING", 1, False)
@@ -152,7 +162,7 @@ def test_row7_off_duty(world: World) -> None:
     case, vid = world.case(), world.volunteer(onDuty=False)
     offer = world.offer(case, vid)
     result = claim(world, offer)
-    assert result.outcome is ClaimOutcome.OFF_DUTY and world.state(offer) == "WITHDRAWN"
+    assert result.outcome is ClaimOutcome.NOT_ON_DUTY and world.state(offer) == "WITHDRAWN"
     assert world.get(f"CASE#{case}")["state"] == "DISPATCHING"
 
 
@@ -279,11 +289,132 @@ def test_withdraw_only_applies_to_pending(world: World, caplog) -> None:
     case, vid, other = world.case(), world.volunteer(), world.volunteer()
     pending, accepted = world.offer(case, vid), world.offer(case, other, state="ACCEPTED")
     with caplog.at_level(logging.INFO, "garmahat.offers"):
-        assert world.svc.withdraw(pending, "CASE_CANCELLED") is True
-    assert world.svc.withdraw(pending, "CASE_CANCELLED") is False
-    assert world.svc.withdraw(accepted, "CASE_CANCELLED") is False
+        assert world.svc.withdraw(pending, "CASE_CLOSED") is True
+    assert world.svc.withdraw(pending, "CASE_CLOSED") is False
+    assert world.svc.withdraw(accepted, "CASE_CLOSED") is False
     assert (world.state(pending), world.state(accepted)) == ("WITHDRAWN", "ACCEPTED")
     row = world.get(f"CASE#{case}", f"OFFER#1#1#{vid}")
-    assert row["withdrawReason"] == "CASE_CANCELLED" and "GSI4PK" not in row
+    assert row["withdrawReason"] == "CASE_CLOSED" and "GSI4PK" not in row
     assert caplog.text.count("offer.withdrawn") == 1
     assert world.get(f"CASE#{case}")["eventSeq"] == 1  # Withdraw does not write the case.
+
+
+def conflict_once(world: World, times: int):
+    """Make the first `times` transactions fail with TransactionConflict, then pass through."""
+    real, calls = world.client.transact_write_items, []
+
+    def flaky(**kwargs):
+        calls.append(kwargs)
+        if len(calls) <= times:
+            raise world.client.exceptions.TransactionCanceledException(
+                {
+                    "Error": {"Code": "TransactionCanceledException", "Message": "c"},
+                    "CancellationReasons": [{"Code": "TransactionConflict"}] * 5,
+                },
+                "TransactWriteItems",
+            )
+        return real(**kwargs)
+
+    world.client.transact_write_items = flaky
+    return calls
+
+
+def test_retry_that_crosses_the_deadline_loses(world: World) -> None:
+    case, vid = world.case(), world.volunteer()
+    offer = world.offer(case, vid, ttl=0.03)  # The backoff (>= 40 ms) outlasts the offer.
+    calls = conflict_once(world, 1)
+    try:
+        result = claim(world, offer)
+    finally:
+        del world.client.transact_write_items
+    assert len(calls) == 2 and result.attempts == 2
+    assert result.outcome is ClaimOutcome.OFFER_EXPIRED and world.state(offer) == "EXPIRED"
+    assert world.get(f"CASE#{case}")["state"] == "DISPATCHING"
+    first, second = (c["TransactItems"][0]["Update"] for c in calls)
+    assert (
+        first["ExpressionAttributeValues"][":now"]["S"]
+        < second["ExpressionAttributeValues"][":now"]["S"]
+    )
+
+
+def test_failed_sweep_is_finished_when_the_winner_taps_again(world: World) -> None:
+    case, vid, other = world.case(), world.volunteer(), world.volunteer("Bina Test")
+    mine, theirs = world.offer(case, vid), world.offer(case, other)
+    real = world.svc.withdraw_case_offers
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("sweep crashed")
+
+    world.svc.withdraw_case_offers = broken
+    try:
+        with pytest.raises(RuntimeError):
+            claim(world, mine)
+    finally:
+        world.svc.withdraw_case_offers = real
+    assert (world.state(mine), world.state(theirs)) == ("ACCEPTED", "PENDING")
+    again = claim(world, mine)  # The redelivery
+    assert again.outcome is ClaimOutcome.ALREADY_WON
+    assert [n.offer_id for n in again.withdrawn] == [theirs] and world.state(theirs) == "WITHDRAWN"
+    assert claim(world, mine).withdrawn == ()  # Idempotent: nothing left to retire
+    assert world.get(f"CASE#{case}")["eventSeq"] == 2
+
+
+def test_sweep_never_touches_newer_epoch_or_newer_offers(world: World) -> None:
+    case, vid, other = world.case(), world.volunteer(), world.volunteer("Bina Test")
+    mine = world.offer(case, vid)
+    old = world.offer(case, other)
+    newer_epoch = world.offer(case, other, epoch=2)
+    claim(world, mine)
+    world.clock.advance(5)
+    later_case = world.case()
+    later = world.offer(later_case, vid)  # Sent after the claim
+    again = claim(world, mine)  # A delayed sweep running again
+    assert again.withdrawn == ()
+    assert (world.state(old), world.state(newer_epoch), world.state(later)) == (
+        "WITHDRAWN",
+        "PENDING",
+        "PENDING",
+    )
+
+
+def test_automatic_offer_must_match_the_case_round(world: World) -> None:
+    case, vid = world.case(round=2), world.volunteer()
+    stale = world.offer(case, vid, round_no=1)
+    result = claim(world, stale)
+    assert result.outcome is ClaimOutcome.OFFER_EXPIRED and world.state(stale) == "EXPIRED"
+    assert "activeAssignment" not in world.get(f"CASE#{case}")
+    manual = world.offer(case, vid, round_no=0)  # Manual assignments are round 0: exempt
+    assert claim(world, manual, key="k2").outcome is ClaimOutcome.WON
+
+
+def test_city_is_bound_from_the_case(world: World) -> None:
+    case, vid = world.case(), world.volunteer(cityId="gaya")
+    with pytest.raises(ClaimInvariantError, match="another city"):
+        claim(world, world.offer(case, vid))
+    assert world.get(f"CASE#{case}")["state"] == "DISPATCHING"
+
+
+def test_each_loser_gets_exactly_one_notification_decision(world: World) -> None:
+    case = world.case()
+    a, b, c = world.volunteer(), world.volunteer(), world.volunteer()
+    won, swept, expired = world.offer(case, a), world.offer(case, b), world.offer(case, c)
+    result = claim(world, won)
+    assert [n.offer_id for n in result.withdrawn] == [swept, expired]
+    # The sweep owns their notices, so their own late taps stay silent, however often they tap.
+    assert [claim(world, swept, key=f"t{i}").notify for i in range(2)] == [False, False]
+    assert claim(world, swept).outcome is ClaimOutcome.OFFER_WITHDRAWN
+    # An offer the timer expired has no notice owner yet: the first late tap gets the reply.
+    d = world.volunteer()
+    stale = world.offer(world.case(), d, ttl=-1, state="EXPIRED")
+    assert [claim(world, stale, key=f"t{i}").notify for i in range(2)] == [True, False]
+
+
+def test_withdraw_reason_is_an_allowlisted_code(world: World, caplog) -> None:
+    case, vid = world.case(), world.volunteer()
+    offer = world.offer(case, vid)
+    with pytest.raises(ValueError):
+        world.svc.withdraw(offer, "Asha said she is tired")
+    assert world.state(offer) == "PENDING"
+    with caplog.at_level(logging.INFO, "garmahat.offers"):
+        assert world.svc.withdraw(offer, WithdrawReason.OFF_DUTY)
+    assert "reason=OFF_DUTY" in caplog.text

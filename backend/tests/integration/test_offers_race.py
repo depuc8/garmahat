@@ -7,9 +7,11 @@ from itertools import count
 
 import pytest
 
+from garmahat.adapters.dynamo import ConditionFailed, encode
 from garmahat.contracts import EventEnvelope
-from garmahat.services.case import CaseService
-from garmahat.services.offers import ClaimConflict, ClaimOutcome, ClaimResult
+from garmahat.domain.entities import Case
+from garmahat.services.case import CaseService, stamp
+from garmahat.services.offers import ClaimConflict, ClaimOutcome, ClaimResult, WithdrawReason
 from tests.integration.conftest import VOLUNTEER, World, run_parallel
 
 pytestmark = pytest.mark.ddb
@@ -45,14 +47,14 @@ def assert_one_winner(w: World, case: str, vids: list[str], offers: list[str], r
     for vid in vids:
         v = w.volunteer_item(vid)
         assert v["activeCount"] == (1 if vid == win.volunteer_id else 0) <= v["maxActive"]
-    # Every loser is told exactly once: by the winner's sweep or by their own LOST_RACE reply.
-    swept = {n.volunteer_id for n in win.withdrawn}
+    # One notification decision per loser: the winner's sweep Notice or their own reply, never both.
+    swept = [n.volunteer_id for n in win.withdrawn]
+    assert len(swept) == len(set(swept))
     for r in results:
         if r is win:
             continue
-        assert r.outcome in (L, ClaimOutcome.LATE), r
-        told_by_self = r.outcome is L and r.notify
-        assert told_by_self != (r.volunteer_id in swept), r
+        assert r.outcome in (L, ClaimOutcome.OFFER_WITHDRAWN), r
+        assert int(r.notify) + swept.count(r.volunteer_id) == 1, r
         if r.outcome is L:
             assert r.winner_first_name == "Asha"
 
@@ -62,7 +64,7 @@ def test_race1_quick(world: World) -> None:
 
 
 @pytest.mark.race
-@pytest.mark.parametrize("n, iterations", [(2, 200), (3, 150), (10, 150)])
+@pytest.mark.parametrize("n, iterations", [(2, 150), (3, 125), (10, 125), (50, 100)])
 def test_race1_one_winner(world: World, n: int, iterations: int) -> None:
     run_race1(world, n, iterations)
 
@@ -86,6 +88,8 @@ def test_race2_one_volunteer_two_cases(world: World) -> None:
         offers = [world.offer(c, vid) for c in cases]
         results = run_parallel([partial(redeliver, world, o, "k") for o in offers])
         assert Counter(r.outcome for r in results)[W] == 1
+        loser = next(r for r in results if r.outcome is not W)
+        assert loser.outcome in (ClaimOutcome.AT_CAPACITY, ClaimOutcome.OFFER_WITHDRAWN)
         assert sorted(world.state(o) for o in offers) == ["ACCEPTED", "WITHDRAWN"]
         v = world.volunteer_item(vid)
         assert v["activeCount"] == 1 <= v["maxActive"]
@@ -120,7 +124,7 @@ def test_race3_accept_at_expiry(world: World, side: float) -> None:
                 "ASSIGNED", 1, 1,
             )  # fmt: skip
         else:
-            assert state == "EXPIRED" and claim_result.outcome is ClaimOutcome.LATE
+            assert state == "EXPIRED" and claim_result.outcome is ClaimOutcome.OFFER_EXPIRED
             assert (c["state"], c["eventSeq"], v["activeCount"]) == ("DISPATCHING", 1, 0)
             assert world.rows(case, "ASSIGN#") == []
     assert side < 0 or seen["ACCEPTED"] == 0
@@ -135,9 +139,12 @@ def event(actor: str = "coordinator") -> EventEnvelope:
     )  # fmt: skip
 
 
+CLOSE_INDEX = {"cancel": 2, "merge": 5}  # The case update's position in transition()'s writes
+
+
 def close_case(w: World, cases: CaseService, closer: str, case: str, snap):
     if closer == "withdraw":
-        return w.svc.withdraw_case_offers(case, "CASE_CANCELLED")
+        return w.svc.withdraw_case_offers(case, WithdrawReason.CASE_CLOSED)
     target = "CANCELLED" if closer == "cancel" else "MERGED"
     survivor = cases.repo.get(w.case())
     return cases.transition(snap, event(), target, reason="COORDINATOR_CLOSED", survivor=survivor)
@@ -151,24 +158,116 @@ def test_race4_accept_vs_case_closing(world: World, closer: str) -> None:
         case, vid = world.case(), world.volunteer()
         offer = world.offer(case, vid)
         snap = cases.repo.get(case)
-
         close = partial(close_case, world, cases, closer, case, snap)
-        results = run_parallel([partial(redeliver, world, offer, "k"), close])
-        claim_result, closing = results
+        claim_result, closing = run_parallel([partial(redeliver, world, offer, "k"), close])
         assert isinstance(claim_result, ClaimResult)
         c, v = world.get(f"CASE#{case}"), world.volunteer_item(vid)
-        assigned = "activeAssignment" in c
-        closed = c["state"] in ("CANCELLED", "MERGED")
+        assigned, closed = "activeAssignment" in c, c["state"] in ("CANCELLED", "MERGED")
         assert not (assigned and closed)  # Never both assigned and closed.
-        assert world.state(offer) in ("ACCEPTED", "WITHDRAWN")
         if claim_result.outcome is W:
             assert assigned and v["activeCount"] == 1 and world.state(offer) == "ACCEPTED"
-            if closer != "withdraw":
-                assert isinstance(closing, Exception)  # The close lost its version guard.
+            if closer == "withdraw":
+                assert closing == ()  # Nothing was pending any more
+            else:  # The close lost on its version guard: that exact condition, not any error.
+                assert isinstance(closing, ConditionFailed), closing
+                assert closing.args[0] == CLOSE_INDEX[closer]
         else:
             assert not assigned and v["activeCount"] == 0 and world.state(offer) == "WITHDRAWN"
-            assert claim_result.outcome in (ClaimOutcome.CASE_GONE, ClaimOutcome.LATE)
             assert world.rows(case, "ASSIGN#") == []
+            if closer == "withdraw":
+                assert claim_result.outcome is ClaimOutcome.OFFER_WITHDRAWN
+                assert [n.offer_id for n in closing] == [offer] != [] and not claim_result.notify
+            else:
+                assert claim_result.outcome is ClaimOutcome.CASE_CLOSED and closed
+                assert claim_result.cancellation_reasons[1] == "ConditionalCheckFailed"
+                assert not isinstance(closing, Exception), closing
+
+
+def test_forced_close_between_read_and_write(world: World) -> None:
+    """The exact orderings a random race may miss, using the hook seam."""
+    cases = CaseService(world.svc.repo)
+    case, vid = world.case(), world.volunteer()
+    offer = world.offer(case, vid)
+    snap = cases.repo.get(case)
+    # Cancel commits after the claim's read and before its write: the claim loses on item 2.
+    world.svc.hook = lambda point, oid: cases.transition(
+        snap, event(), "CANCELLED", reason="COORDINATOR_CLOSED"
+    )
+    lost = world.svc.claim(offer, vid, "k", VOLUNTEER)
+    assert lost.outcome is ClaimOutcome.CASE_CLOSED
+    assert lost.cancellation_reasons[:3] == ("None", "ConditionalCheckFailed", "None")
+    # The reverse: the claim commits after the cancel's snapshot, so the cancel's guard fails.
+    case2, vid2 = world.case(), world.volunteer()
+    offer2 = world.offer(case2, vid2)
+    snap2 = cases.repo.get(case2)
+    world.svc.hook = None
+    assert world.svc.claim(offer2, vid2, "k", VOLUNTEER).outcome is W
+    with pytest.raises(ConditionFailed) as failed:
+        cases.transition(snap2, event(), "CANCELLED", reason="COORDINATOR_CLOSED")
+    assert failed.value.args[0] == CLOSE_INDEX["cancel"]
+    assert world.get(f"CASE#{case2}")["state"] == "ASSIGNED"
+
+
+@pytest.mark.race
+def test_race4_accept_vs_release(world: World) -> None:
+    cases = CaseService(world.svc.repo)
+    for _ in range(30):
+        holder = world.volunteer("Asha Test", activeCount=1)
+        rival = world.volunteer("Bina Test")
+        case = world.case("ASSIGNED", activeAssignment=1, assignedVolunteerId=holder)
+        world.put(PK=f"CASE#{case}", SK="ASSIGN#1", volunteerId=holder, claimedAt="2026-12-17")
+        world.client.update_item(
+            TableName=world.table,
+            Key=encode({"PK": f"VOL#{holder}", "SK": "META"}),
+            UpdateExpression="SET activeCaseId = :c",
+            ExpressionAttributeValues=encode({":c": case}),
+        )
+        offer = world.offer(case, rival)  # Sent before the holder won; its tap is late
+        snap = cases.repo.get(case)
+        release = partial(release_case, world, cases, snap, holder)
+        claim_result, released = run_parallel([partial(redeliver, world, offer, "k"), release])
+        assert isinstance(released, Case) and released.state == "DISPATCHING", released
+        assert claim_result.outcome in (L, ClaimOutcome.CASE_CLOSED), claim_result
+        assert claim_result.cancellation_reasons[1] == "ConditionalCheckFailed"  # case item
+        c = world.get(f"CASE#{case}")
+        assert (c["state"], c["dispatchEpoch"], "activeAssignment" in c) == (
+            "DISPATCHING",
+            2,
+            False,
+        )
+        assert world.volunteer_item(rival)["activeCount"] == 0
+        assert world.volunteer_item(holder)["activeCount"] == 0
+        assigns = world.rows(case, "ASSIGN#")
+        assert len(assigns) == 1 and "releasedAt" in assigns[0]
+        assert world.state(offer) in ("LOST_RACE", "WITHDRAWN")
+
+
+def release_case(w: World, cases: CaseService, snap: Case, holder: str):
+    """PLAN §7.3 Release: case back to DISPATCHING in a new epoch, assignment and volunteer freed."""
+    now = stamp(w.clock.now())
+    related = (
+        {
+            "Update": {
+                "TableName": w.table,
+                "Key": encode({"PK": f"CASE#{snap.case_id}", "SK": "ASSIGN#1"}),
+                "UpdateExpression": "SET releasedAt = :now, releaseReason = :r",
+                "ConditionExpression": "attribute_not_exists(releasedAt)",
+                "ExpressionAttributeValues": encode({":now": now, ":r": "VOLUNTEER_RELEASED"}),
+            }
+        },
+        {
+            "Update": {
+                "TableName": w.table,
+                "Key": encode({"PK": f"VOL#{holder}", "SK": "META"}),
+                "UpdateExpression": "SET activeCount = activeCount - :one REMOVE activeCaseId",
+                "ConditionExpression": "activeCaseId = :c AND activeCount > :zero",
+                "ExpressionAttributeValues": encode({":one": 1, ":zero": 0, ":c": snap.case_id}),
+            }
+        },
+    )
+    ev = event("volunteer")
+    ev = ev.model_copy(update={"actor": ev.actor.model_copy(update={"ref": holder})})
+    return cases.transition(snap, ev, "DISPATCHING", related=related)
 
 
 @pytest.mark.race
@@ -185,7 +284,7 @@ def test_race7_same_accept_twice(world: World) -> None:
                 for d in (0, 7)
             ]
             results = run_parallel(calls)
-        assert sorted(r.outcome for r in results) == [ClaimOutcome.DUPLICATE, W]
+        assert sorted(r.outcome for r in results) == [ClaimOutcome.ALREADY_WON, W]
         c = world.get(f"CASE#{case}")
         assert (c["eventSeq"], c["version"], world.volunteer_item(vid)["activeCount"]) == (2, 2, 1)
         assert len(world.rows(case, "ASSIGN#")) == len(world.rows(case, "EVT#")) == 1

@@ -68,7 +68,7 @@ class World:
         item = {
             "PK": f"CASE#{case_id}", "SK": "META", "caseId": case_id, "cityId": "patna",
             "mode": "real", "shortRef": f"GM-{uuid4().int % 9000 + 1000}", "state": state,
-            "queueRank": 2, "version": 1, "eventSeq": 1, "dispatchEpoch": epoch, "createdAt": at,
+            "queueRank": 2, "round": 1, "version": 1, "eventSeq": 1, "dispatchEpoch": epoch, "createdAt": at,
             "GSI1PK": "OPEN#patna", "GSI1SK": f"2#{at}",
         }  # fmt: skip
         self.put(**(item | extra))

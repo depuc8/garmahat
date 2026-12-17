@@ -8,7 +8,7 @@ Logs carry IDs only, never phone numbers, names or message text.
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 from hashlib import sha256
 from random import uniform
@@ -26,18 +26,30 @@ log = logging.getLogger("garmahat.offers")
 
 MAX_CONFLICT_RETRIES = 3
 PASS_REASONS = ("too_far", "no_stock", "busy", "other")
-TERMINAL = ("EXPIRED", "WITHDRAWN", "LOST_RACE", "PASSED")
 Hook = Callable[[str, str], None]
 
 
 class ClaimOutcome(StrEnum):
+    """The names of contracts/claim.schema.json `result.outcome`, exactly."""
+
     WON = "WON"
-    DUPLICATE = "DUPLICATE"
-    LATE = "LATE"
+    ALREADY_WON = "ALREADY_WON"
     LOST_RACE = "LOST_RACE"
-    CASE_GONE = "CASE_GONE"
-    BUSY = "BUSY"
+    OFFER_EXPIRED = "OFFER_EXPIRED"
+    OFFER_WITHDRAWN = "OFFER_WITHDRAWN"
+    CASE_CLOSED = "CASE_CLOSED"
+    AT_CAPACITY = "AT_CAPACITY"
+    NOT_ON_DUTY = "NOT_ON_DUTY"
+
+
+class WithdrawReason(StrEnum):
+    """Allowlisted `withdrawReason` codes. Free text never reaches the table or the logs."""
+
+    CASE_TAKEN = "CASE_TAKEN"  # Another volunteer won the case.
+    VOLUNTEER_BUSY = "VOLUNTEER_BUSY"  # The volunteer just took a case.
+    CASE_CLOSED = "CASE_CLOSED"  # Cancelled, merged, resolved or re-dispatched.
     OFF_DUTY = "OFF_DUTY"
+    AT_CAPACITY = "AT_CAPACITY"
 
 
 class OfferNotFound(LookupError):
@@ -70,11 +82,13 @@ class ClaimResult:
     volunteer_id: str
     short_ref: str | None = None
     winner_first_name: str | None = None  # LOST_RACE
-    busy_short_ref: str | None = None  # BUSY: the case the volunteer already holds
+    busy_short_ref: str | None = None  # AT_CAPACITY: the case the volunteer already holds
     dispatch_epoch: int | None = None
     eta_s: int | None = None  # WON
-    withdrawn: tuple[Notice, ...] = ()  # WON: the other offers retired, volunteers to thank
-    # False when another actor retired the offer first and owns the volunteer's message.
+    # WON and ALREADY_WON: the other offers this call retired, volunteers to thank.
+    withdrawn: tuple[Notice, ...] = ()
+    # The one notification decision for this volunteer. False when a retirer's Notice (or an
+    # earlier reply) already owns the message, so a loser is told exactly once.
     notify: bool = True
     attempts: int = 1
     cancellation_reasons: tuple[str, ...] = ()
@@ -206,9 +220,11 @@ class OfferService:
             raise ValueError("offer belongs to another volunteer")
         if not can_transition("PENDING", "ACCEPTED", actor.type):
             raise ValueError(f"{actor.type} cannot accept an offer")
-        now = now or self.clock.now()
+        # A caller-supplied `now` is an offset from the clock, so backoff still moves time on.
+        skew = now - self.clock.now() if now else timedelta(0)
         for attempt in range(1, MAX_CONFLICT_RETRIES + 2):
-            result = self._claim_once(offer_id, volunteer_id, idempotency_key, actor, now, attempt)
+            at = self.clock.now() + skew
+            result = self._claim_once(offer_id, volunteer_id, idempotency_key, actor, at, attempt)
             if result:
                 return result
             if attempt > MAX_CONFLICT_RETRIES:
@@ -241,8 +257,7 @@ class OfferService:
             "attempts": attempt,
         }
         if offer.get("state") == "ACCEPTED":  # A duplicate tap needs no transaction.
-            _log("claim.duplicate", offerId=offer_id, caseId=case_id, volunteerId=volunteer_id)
-            return ClaimResult(ClaimOutcome.DUPLICATE, **base)
+            return self._already_won(base, offer.get("respondedAt"))
         case = self._get(pk)
         self._seam("claim.read", offer_id)
 
@@ -255,24 +270,33 @@ class OfferService:
                 TransactItems=writes, ClientRequestToken=request_token(offer_id, key)
             )
         except self.client.exceptions.TransactionCanceledException as exc:
+            cancelled = exc.response.get("CancellationReasons", [])
             reasons = _Reasons(
-                tuple(r.get("Code", "") for r in exc.response.get("CancellationReasons", [])),
-                tuple(_plain(r.get("Item")) for r in exc.response.get("CancellationReasons", [])),
+                tuple(r.get("Code", "") for r in cancelled),
+                tuple(_plain(r.get("Item")) for r in cancelled),
             )
             if "TransactionConflict" in reasons.codes:
                 return None
-            return self._lost(reasons, base, offer, case, now)
+            return self._lost(reasons, base, now)
         except self.client.exceptions.TransactionInProgressException:
             return None
         except self.client.exceptions.IdempotentParameterMismatchException:
             # The same offer and key already committed with another timestamp: a duplicate tap.
-            if self._get(pk, offer_sk).get("state") == "ACCEPTED":
-                _log("claim.duplicate", offerId=offer_id, caseId=case_id, volunteerId=volunteer_id)
-                return ClaimResult(ClaimOutcome.DUPLICATE, **base)
+            done = self._get(pk, offer_sk)
+            if done.get("state") == "ACCEPTED":
+                return self._already_won(base, done.get("respondedAt"))
             return None
         _log("claim.won", offerId=offer_id, caseId=case_id, volunteerId=volunteer_id, epoch=epoch)
-        notices = self._withdraw_after_win(case_id, offer_id, volunteer_id)
+        notices = self._withdraw_after_win(offer_id, volunteer_id, at)
         return ClaimResult(ClaimOutcome.WON, **base, eta_s=eta, withdrawn=notices)
+
+    def _already_won(self, base: dict, claimed_at: str | None) -> ClaimResult:
+        """A repeat of a winning claim. Finish the post-win sweep: it may have failed last time."""
+        offer_id, case_id, volunteer_id = base["offer_id"], base["case_id"], base["volunteer_id"]
+        _log("claim.duplicate", offerId=offer_id, caseId=case_id, volunteerId=volunteer_id)
+        at = claimed_at or stamp(self.clock.now())
+        notices = self._withdraw_after_win(offer_id, volunteer_id, at)
+        return ClaimResult(ClaimOutcome.ALREADY_WON, **base, withdrawn=notices)
 
     def _claim_writes(
         self,
@@ -287,6 +311,9 @@ class OfferService:
     ) -> list[dict]:
         case_id, epoch, _, _ = parse_offer_id(offer_id)
         pk, offer_sk = offer_key(offer_id)
+        round_no = parse_offer_id(offer_id)[2]
+        # An automatic offer only wins in the round the case is in; manual (round 0) is exempt.
+        in_round = " AND #round = :round" if round_no else ""
         # Items 1-3 return the old item on failure so the cancel reason can be mapped.
         ask = {"ReturnValuesOnConditionCheckFailure": "ALL_OLD"}
         accept = {
@@ -311,8 +338,9 @@ class OfferService:
                 " assignedVolunteerId = :v, updatedAt = :now, GSI1SK = :rank"
                 " REMOVE unassignedSince ADD version :one, eventSeq :one",
                 "ConditionExpression": "#state IN (:dispatching, :escalated)"
-                " AND attribute_not_exists(activeAssignment) AND dispatchEpoch = :e",
-                "ExpressionAttributeNames": {"#state": "state"},
+                " AND attribute_not_exists(activeAssignment) AND dispatchEpoch = :e" + in_round,
+                "ExpressionAttributeNames": {"#state": "state"}
+                | ({"#round": "round"} if in_round else {}),
                 "ExpressionAttributeValues": encode(
                     {
                         ":assigned": "ASSIGNED",
@@ -324,6 +352,7 @@ class OfferService:
                         ":now": at,
                         ":rank": rank_key,
                     }
+                    | ({":round": round_no} if in_round else {})
                 ),
                 **ask,
             }
@@ -343,7 +372,7 @@ class OfferService:
                         ":zero": 0,
                         ":c": case_id,
                         ":true": True,
-                        ":city": offer.get("cityId", case.get("cityId")),
+                        ":city": case.get("cityId"),
                     }
                 ),
                 **ask,
@@ -389,9 +418,25 @@ class OfferService:
         }
         return [accept, assign_case, take_volunteer, assignment, event]
 
-    def _lost(
-        self, reasons: _Reasons, base: dict, offer: dict, case: dict, now: datetime
-    ) -> ClaimResult:
+    def _owe(self, pk: str, sk: str) -> bool:
+        """Claim the one notification for an offer. False if a notice was already assigned."""
+        try:
+            self.client.update_item(
+                TableName=self.table,
+                Key=encode({"PK": pk, "SK": sk}),
+                UpdateExpression="SET noticed = :t",
+                ConditionExpression="attribute_not_exists(noticed)",
+                ExpressionAttributeValues=encode({":t": True}),
+            )
+        except self.client.exceptions.ConditionalCheckFailedException:
+            return False
+        return True
+
+    def _first_name(self, volunteer_id: str | None) -> str | None:
+        words = self._get(f"VOL#{volunteer_id}").get("name", "").split() if volunteer_id else []
+        return words[0] if words else None
+
+    def _lost(self, reasons: _Reasons, base: dict, now: datetime) -> ClaimResult:
         """Map the failed transaction item to a row of the §7.2 table, in item order."""
         offer_id, case_id, volunteer_id = base["offer_id"], base["case_id"], base["volunteer_id"]
         pk, offer_sk = offer_key(offer_id)
@@ -403,96 +448,163 @@ class OfferService:
             raise ClaimInvariantError(f"{offer_id}: cancelled for {shown}")
 
         def retire(state: str, **attrs: object) -> bool:
-            sets = {"state": state, **attrs}
-            return self._update_offer(pk, offer_sk, sets, "#state = :pending")
+            """Retire the offer if still PENDING; the one notification decision for this tap."""
+            sets = {"state": state, "noticed": True, **attrs}
+            return self._update_offer(pk, offer_sk, sets, "#state = :pending") or self._owe(
+                pk, offer_sk
+            )
 
         index, old = failed[0], reasons.items[failed[0]]
+        epoch, round_no = base["dispatch_epoch"], parse_offer_id(offer_id)[2]
         if index == 0:
             if not old:
                 raise OfferNotFound(offer_id)
             state = old.get("state")
             if state == "ACCEPTED":
-                _log("claim.duplicate", **ids)
-                return ClaimResult(ClaimOutcome.DUPLICATE, **base)
-            if state == "PENDING":  # Accepted after expiry, before the timer ran.
-                retire("EXPIRED")
+                return self._already_won(base, old.get("respondedAt"))
             _log("claim.late", **ids, offerState=state)
-            return ClaimResult(ClaimOutcome.LATE, **base)
+            if state == "PENDING":  # Accepted after expiry, before the timer ran.
+                notify = retire("EXPIRED")
+            else:
+                notify = self._owe(pk, offer_sk)
+            if state in ("PENDING", "EXPIRED"):
+                return ClaimResult(ClaimOutcome.OFFER_EXPIRED, **base, notify=notify)
+            if state == "LOST_RACE":
+                winner = self._get(f"CASE#{case_id}").get("assignedVolunteerId")
+                name = self._first_name(winner)
+                return ClaimResult(
+                    ClaimOutcome.LOST_RACE, **base, winner_first_name=name, notify=notify
+                )
+            return ClaimResult(ClaimOutcome.OFFER_WITHDRAWN, **base, notify=notify)
         if index == 1:
-            epoch = base["dispatch_epoch"]
             winner = old.get("assignedVolunteerId")
             taken = "activeAssignment" in old and old.get("dispatchEpoch") == epoch
             if taken and old.get("state") in ("ASSIGNED", "ON_SITE") and winner != volunteer_id:
-                name = self._get(f"VOL#{winner}").get("name", "")
                 notify = retire("LOST_RACE", respondedAt=stamp(now))
                 _log("claim.lost_race", **ids, winnerId=winner, reasons=shown)
-                first = name.split()[0] if name.split() else None
                 return ClaimResult(
-                    ClaimOutcome.LOST_RACE, **base, winner_first_name=first, notify=notify
+                    ClaimOutcome.LOST_RACE,
+                    **base,
+                    winner_first_name=self._first_name(winner),
+                    notify=notify,
                 )
             if taken and winner == volunteer_id:  # Won on another offer of this case.
-                notify = retire("WITHDRAWN", withdrawReason="CASE_TAKEN")
+                retire("WITHDRAWN", withdrawReason=WithdrawReason.CASE_TAKEN)
                 _log("claim.duplicate", **ids)
-                return ClaimResult(ClaimOutcome.DUPLICATE, **base, notify=notify)
-            notify = retire("WITHDRAWN", withdrawReason="CASE_GONE")
+                return ClaimResult(ClaimOutcome.ALREADY_WON, **base)
+            stale_round = (
+                round_no != 0
+                and old.get("state") in ("DISPATCHING", "ESCALATED")
+                and old.get("dispatchEpoch") == epoch
+                and "activeAssignment" not in old
+                and old.get("round") != round_no
+            )
+            if stale_round:  # The offer's round has ended; the timer has not expired it yet.
+                _log("claim.late", **ids, offerState="PENDING", reasons=shown)
+                return ClaimResult(ClaimOutcome.OFFER_EXPIRED, **base, notify=retire("EXPIRED"))
+            notify = retire("WITHDRAWN", withdrawReason=WithdrawReason.CASE_CLOSED)
             _log("claim.case_gone", **ids, caseState=old.get("state"), reasons=shown)
-            return ClaimResult(ClaimOutcome.CASE_GONE, **base, notify=notify)
+            return ClaimResult(ClaimOutcome.CASE_CLOSED, **base, notify=notify)
         if old and old.get("activeCount", 0) >= old.get("maxActive", 1):
             held = old.get("activeCaseId")
             short_ref = self._get(f"CASE#{held}").get("shortRef") if held else None
-            notify = retire("WITHDRAWN", withdrawReason="BUSY")
+            notify = retire("WITHDRAWN", withdrawReason=WithdrawReason.AT_CAPACITY)
             _log("claim.busy", **ids, busyCaseId=held, reasons=shown)
-            return ClaimResult(ClaimOutcome.BUSY, **base, busy_short_ref=short_ref, notify=notify)
+            return ClaimResult(
+                ClaimOutcome.AT_CAPACITY, **base, busy_short_ref=short_ref, notify=notify
+            )
         if old and old.get("onDuty") is not True:
-            notify = retire("WITHDRAWN", withdrawReason="OFF_DUTY")
+            notify = retire("WITHDRAWN", withdrawReason=WithdrawReason.OFF_DUTY)
             _log("claim.off_duty", **ids, reasons=shown)
-            return ClaimResult(ClaimOutcome.OFF_DUTY, **base, notify=notify)
+            return ClaimResult(ClaimOutcome.NOT_ON_DUTY, **base, notify=notify)
         # Item 3 failed on the city check, or the volunteer item is missing: bad data.
         raise ClaimInvariantError(f"{offer_id}: volunteer item missing or in another city")
 
-    def _withdraw_after_win(self, case_id: str, won_offer_id: str, volunteer_id: str) -> tuple:
-        """Retire the case's other pending offers and the winner's other pending offers."""
-        notices = self.withdraw_case_offers(case_id, "CASE_TAKEN", except_offer_id=won_offer_id)
-        mine = self.withdraw_volunteer_offers(volunteer_id, "VOLUNTEER_BUSY", except_case=case_id)
+    def _withdraw_after_win(self, won_offer_id: str, volunteer_id: str, claimed_at: str) -> tuple:
+        """Retire the case's other pending offers and the winner's other pending offers.
+
+        Idempotent and scoped: only offers of the winning dispatch epoch on this case, and only
+        the winner's offers sent no later than the claim, so a late or repeated sweep cannot
+        retire a newer round's offers.
+        """
+        case_id, epoch, _, _ = parse_offer_id(won_offer_id)
+        notices = self.withdraw_case_offers(
+            case_id, WithdrawReason.CASE_TAKEN, except_offer_id=won_offer_id, epoch=epoch
+        )
+        mine = self.withdraw_volunteer_offers(
+            volunteer_id, WithdrawReason.VOLUNTEER_BUSY, except_case=case_id, sent_by=claimed_at
+        )
         return (*notices, *mine)
 
     # -- withdraw (§7.3) ----------------------------------------------------------------
 
-    def withdraw(self, offer_id: str, reason: str) -> bool:
-        """`SET state = WITHDRAWN, withdrawReason IF state = PENDING`. True if it applied."""
+    def withdraw(
+        self,
+        offer_id: str,
+        reason: WithdrawReason | str,
+        *,
+        epoch: int | None = None,
+        sent_by: str | None = None,
+        notice: bool = False,
+    ) -> bool:
+        """`SET state = WITHDRAWN, withdrawReason IF state = PENDING`. True if it applied.
+
+        `epoch` and `sent_by` (a stamp) narrow the condition for sweeps. `notice` records that
+        the caller will tell the volunteer, so a later tap on this offer stays silent.
+        """
+        reason = WithdrawReason(reason)
         pk, sk = offer_key(offer_id)
         self._seam("withdraw.read", offer_id)
-        ok = self._update_offer(
-            pk, sk, {"state": "WITHDRAWN", "withdrawReason": reason}, "#state = :pending"
-        )
+        condition, values = "#state = :pending", {}
+        if epoch is not None:
+            condition += " AND dispatchEpoch = :ep"
+            values[":ep"] = epoch
+        if sent_by is not None:
+            condition += " AND sentAt <= :sent"
+            values[":sent"] = sent_by
+        sets: dict[str, Any] = {"state": "WITHDRAWN", "withdrawReason": reason.value}
+        if notice:
+            sets["noticed"] = True
+        ok = self._update_offer(pk, sk, sets, condition, values)
         if ok:
-            _log("offer.withdrawn", offerId=offer_id, reason=reason)
+            _log("offer.withdrawn", offerId=offer_id, reason=reason.value)
         return ok
 
-    def _withdraw_all(self, offers: list[dict], reason: str) -> tuple[Notice, ...]:
+    def _withdraw_all(
+        self, offers: list[dict], reason: WithdrawReason, **guards: Any
+    ) -> tuple[Notice, ...]:
         notices = []
         for item in offers:
             if item.get("state") != "PENDING":
                 continue
             parts = item["SK"].removeprefix("OFFER#").split("#", 2)
-            volunteer_id = parts[2]
             offer_id = ".".join([item["PK"].removeprefix("CASE#"), *parts])
-            if self.withdraw(offer_id, reason):
-                notices.append(Notice(volunteer_id, offer_id, "WITHDRAWN", reason))
+            if self.withdraw(offer_id, reason, notice=True, **guards):
+                notices.append(Notice(parts[2], offer_id, "WITHDRAWN", reason.value))
         return tuple(notices)
 
     def withdraw_case_offers(
-        self, case_id: str, reason: str, except_offer_id: str | None = None
+        self,
+        case_id: str,
+        reason: WithdrawReason | str,
+        except_offer_id: str | None = None,
+        epoch: int | None = None,
     ) -> tuple[Notice, ...]:
-        """Withdraw every PENDING offer of a case (after a win, cancel or merge)."""
-        offers = self._query(f"CASE#{case_id}", "OFFER#")
+        """Withdraw the PENDING offers of a case; one `epoch` only, or all (cancel, merge)."""
+        prefix = "OFFER#" if epoch is None else f"OFFER#{epoch}#"
+        offers = self._query(f"CASE#{case_id}", prefix)
         keep = offer_key(except_offer_id)[1] if except_offer_id else None
-        return self._withdraw_all([o for o in offers if o["SK"] != keep], reason)
+        rows = [o for o in offers if o["SK"] != keep]
+        return self._withdraw_all(rows, WithdrawReason(reason), epoch=epoch)
 
     def withdraw_volunteer_offers(
-        self, volunteer_id: str, reason: str, except_case: str | None = None
+        self,
+        volunteer_id: str,
+        reason: WithdrawReason | str,
+        except_case: str | None = None,
+        sent_by: str | None = None,
     ) -> tuple[Notice, ...]:
-        """Withdraw a volunteer's PENDING offers through GSI4 (went off duty, or just assigned)."""
+        """Withdraw a volunteer's PENDING offers through GSI4 (off duty, or just assigned)."""
         rows = self._pages(
             {
                 "TableName": self.table,
@@ -502,7 +614,7 @@ class OfferService:
             }
         )
         rows = [r for r in rows if r["PK"] != f"CASE#{except_case}"]
-        return self._withdraw_all(rows, reason)
+        return self._withdraw_all(rows, WithdrawReason(reason), sent_by=sent_by)
 
     # -- pass (§7.3) --------------------------------------------------------------------
 
