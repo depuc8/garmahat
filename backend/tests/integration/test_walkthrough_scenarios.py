@@ -1,0 +1,174 @@
+"""Walkthrough commands use DynamoDB Local and an injected simSend transport."""
+
+from collections.abc import Iterator
+from decimal import Decimal
+from importlib import import_module
+from pathlib import Path
+from typing import Any
+
+import boto3
+import pytest
+from botocore.client import BaseClient
+from botocore.config import Config
+from tools.scenario import s2, s7
+from tools.scenario.__main__ import main
+from tools.scenario.common import RESET_HINT, scan
+from tools.smoke.smoke import SEND
+
+from garmahat.adapters.dynamo import CaseRepository, encode
+from garmahat.domain.seed_values import SEED_BAG
+from garmahat.services.routing import distance
+from garmahat.testing.clock import FakeClock
+from tests.integration.conftest import make_table
+
+pytestmark = pytest.mark.ddb
+CITY = "CITY#patna"
+
+
+@pytest.fixture
+def stage(ddb: BaseClient, monkeypatch: pytest.MonkeyPatch) -> Iterator[CaseRepository]:
+    monkeypatch.delenv("FORCE", raising=False)
+    monkeypatch.delenv("SCALE", raising=False)
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[3] / "tools" / "seed"))
+    table = make_table(ddb, ("GSI2",))
+    resource = boto3.Session(aws_access_key_id="local", aws_secret_access_key="local").resource(
+        "dynamodb",
+        endpoint_url=ddb.meta.endpoint_url,
+        region_name="ap-south-1",
+        config=Config(proxies={}),
+    )
+    try:
+        import_module("patna").seed(resource.Table(table))
+        yield CaseRepository(ddb, table, FakeClock())
+    finally:
+        resource.meta.client.close()
+        ddb.delete_table(TableName=table)
+
+
+def unexpected_sender() -> Any:
+    pytest.fail("This command must not authenticate or send simulator messages")
+
+
+@pytest.fixture
+def messages(stage: CaseRepository) -> tuple[list[dict], Any]:
+    sent = []
+
+    def send(query: str, variables: dict, timeout: float) -> dict:
+        assert query == SEND
+        assert timeout > 0
+        data = variables["input"]
+        sent.append(data)
+        if data["kind"] == "location":
+            stage.commit(stage.put("SESSION#sim#riya", caseId="riya-case", msgCount=1))
+        return {"simSend": {"id": str(len(sent))}}
+
+    return sent, lambda: send
+
+
+def duty_roster(stage: CaseRepository) -> dict[str, dict]:
+    return {
+        vol["name"]: stage.read_item(vol["PK"])
+        for vol in scan(stage, "VOL#", "name", "onDuty")
+        if vol["onDuty"]
+    }
+
+
+def test_s2_prepares_race_and_sends_pin_then_text(
+    stage: CaseRepository, messages: tuple[list[dict], Any], capsys: pytest.CaptureFixture
+) -> None:
+    aman = stage.read_item("SIMPHONE#aman")["entityId"]
+    stage.client.update_item(
+        TableName=stage.table,
+        Key=encode({"PK": f"VOL#{aman}", "SK": "META"}),
+        UpdateExpression="SET bag = :bag, activeCount = :count",
+        ExpressionAttributeValues=encode({":bag": {}, ":count": 1}),
+    )
+    sent, sender = messages
+    assert main(["s2"], repo=stage, sender=sender) == 0
+    roster = duty_roster(stage)
+    assert roster.keys() == {"Aman", "Neha", "Kabir", "Priya"}
+    pin = dict(zip(("lat", "lng"), s2.PIN, strict=True))
+    for name, vol in roster.items():
+        assert distance(pin, vol["lastPos"]) <= 1500
+        assert vol["bag"] == SEED_BAG and vol["activeCount"] == 0
+        assert vol["GSI2PK"] == "ONDUTY#patna"
+        assert vol["lastPosAt"] == "2026-12-17T00:00:00.000000Z"
+        assert vol["channel"] == ("web" if name == "Priya" else "sim")
+    assert [(msg["phoneId"], msg["kind"]) for msg in sent] == [
+        ("riya", "location"),
+        ("riya", "text"),
+    ]
+    assert sent[0]["location"] == pin
+    assert (
+        sent[1]["text"] == "ek aadmi platform ke bahar thand mein kaanp raha hai, kambal nahi hai"
+    )
+    assert "tap Accept on two phones at once" in capsys.readouterr().out
+
+
+def test_s3_and_timers_restore_preserve_previous_config(
+    stage: CaseRepository,
+    messages: tuple[list[dict], Any],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture,
+) -> None:
+    old = stage.read_item(CITY, "CONFIG#1")
+    sent, sender = messages
+    assert main(["s3"], repo=stage, sender=sender) == 0
+    assert stage.read_item(CITY)["configVersion"] == 2
+    scaled = stage.read_item(CITY, "CONFIG#2")
+    assert scaled == old | {"SK": "CONFIG#2", "timerScale": Decimal("0.1")}
+    assert duty_roster(stage).keys() == {"Kabir"}
+    assert sent[0]["location"] == {"lat": 25.6196, "lng": 85.1452}
+    assert "72 s" in capsys.readouterr().out
+    monkeypatch.setenv("SCALE", "1")
+    assert main(["timers"], repo=stage, sender=unexpected_sender) == 0
+    assert stage.read_item(CITY)["configVersion"] == 3
+    assert stage.read_item(CITY, "CONFIG#3") == old | {"SK": "CONFIG#3"}
+    assert stage.read_item(CITY, "CONFIG#1") == old
+    assert stage.read_item(CITY, "CONFIG#2") == scaled
+
+
+def test_s7_even_forced_refuses_open_meera_case_and_leaves_closed_session(
+    stage: CaseRepository,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture,
+) -> None:
+    stage.commit(
+        stage.put("SESSION#sim#meera", caseId="medical", caseOpen=True),
+        stage.put("CASE#medical", state="DISPATCHING", mode="real"),
+        stage.put("CASE#medical", "REPORTER#meera", channel="sim"),
+    )
+    monkeypatch.setenv("FORCE", "1")
+    assert main(["s7"], repo=stage, sender=unexpected_sender) == 1
+    assert RESET_HINT in capsys.readouterr().out
+    assert stage.read_item(CITY)["configVersion"] == 1
+
+    stage.client.update_item(
+        TableName=stage.table,
+        Key=encode({"PK": "CASE#medical", "SK": "META"}),
+        UpdateExpression="SET #state = :closed",
+        ExpressionAttributeNames={"#state": "state"},
+        ExpressionAttributeValues=encode({":closed": "CANCELLED"}),
+    )
+    assert main(["s7"], repo=stage, sender=unexpected_sender) == 0
+    assert s7.PROMPT in capsys.readouterr().out
+    assert duty_roster(stage).keys() == {"Aman", "Neha", "Kabir"}
+
+
+@pytest.mark.parametrize("name", ["s2", "s3", "s7", "timers"])
+def test_open_real_case_requires_force(
+    name: str,
+    stage: CaseRepository,
+    messages: tuple[list[dict], Any],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture,
+) -> None:
+    stage.commit(stage.put("CASE#open", state="NEW", mode="real"))
+    assert main([name], repo=stage, sender=unexpected_sender) == 1
+    assert RESET_HINT in capsys.readouterr().out
+    assert stage.read_item(CITY)["configVersion"] == 1
+
+    monkeypatch.setenv("FORCE", "1")
+    _, sender = messages
+    assert main([name], repo=stage, sender=sender) == 0
+    assert stage.read("open")["state"] == "NEW"

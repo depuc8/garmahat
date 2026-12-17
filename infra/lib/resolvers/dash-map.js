@@ -298,11 +298,11 @@ export function cityConfig(meta, config) {
   };
 }
 
-export function systemStatus(weather, vars, env) {
+export function systemStatus(weather, config, vars, env) {
   const fetched = weather.filter((item) => typeof item.fetchedAt === 'string').map((item) => env.parse(item.fetchedAt));
   const newest = fetched.reduce((best, at) => (best === null || at > best ? at : best), null);
   return {
-    timerScale: vars.TIMER_SCALE * 1, // APPSYNC_JS has no Number()
+    timerScale: (config ?? {}).timerScale ?? vars.TIMER_SCALE * 1, // APPSYNC_JS has no Number()
     testingMode: vars.TESTING_MODE === 'true',
     whatsappChannel: vars.WHATSAPP_CHANNEL,
     modelId: vars.MODEL_ID,

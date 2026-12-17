@@ -16,12 +16,12 @@ infra/node_modules/.installed: infra/package.json infra/package-lock.json
 	touch $@
 
 lint: infra/node_modules/.installed
-	$(UV) ruff check . ../tools/smoke ../tools/seed
-	$(UV) ruff format --check . ../tools/smoke ../tools/seed
+	$(UV) ruff check . ../tools/smoke ../tools/seed ../tools/scenario
+	$(UV) ruff format --check . ../tools/smoke ../tools/seed ../tools/scenario
 	npm --prefix infra run lint
 
 test test-fast: infra/node_modules/.installed
-	$(UV) pytest -q tests ../tools/smoke $(if $(filter test-fast,$@),-m 'not ddb')
+	PYTHONPATH="$(CURDIR)$${PYTHONPATH:+:$$PYTHONPATH}" $(UV) pytest -q tests ../tools/smoke $(if $(filter test-fast,$@),-m 'not ddb')
 	npm --prefix infra test
 
 contracts:
@@ -65,7 +65,8 @@ walkthrough-reset:
 			--payload fileb://$$tmp/in.json $$tmp/out.json >/dev/null && cat $$tmp/out.json; echo; rm -rf $$tmp
 
 scenario:
-	@echo "$@ not implemented yet (Txx)"
+	@if [ -z "$${NAME:-}" ]; then echo "NAME is required (s2, s3, s7 or timers)."; exit 1; fi
+	@PYTHONPATH="$(CURDIR)$${PYTHONPATH:+:$$PYTHONPATH}" $(UV) python -m tools.scenario -- "$$NAME"
 
 deploy-web:
 	@tools/ops/deploy-web.sh

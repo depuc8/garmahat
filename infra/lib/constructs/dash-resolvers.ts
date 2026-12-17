@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { aws_appsync as appsync } from "aws-cdk-lib";
 import { Construct } from "constructs";
 
-/** Values shown by systemStatus. They come from infra/config/dev.ts, never from the web app. */
+/** Stage defaults supplied by infra/config/dev.ts. */
 export interface DashboardStatus {
   readonly timerScale: number;
   readonly testingMode: boolean;
@@ -141,7 +141,7 @@ const RESPONSES: Record<(typeof DASHBOARD_QUERIES)[number], string> = {
   cityConfig: `
   if (!ctx.stash.meta) util.error('City not found', 'NotFound');
   return cityConfig(ctx.stash.meta, ctx.stash.config);`,
-  systemStatus: "return systemStatus(ctx.stash.weather, ctx.env, env);",
+  systemStatus: "return systemStatus(ctx.stash.weather, ctx.stash.config, ctx.env, env);",
 };
 
 /** Dashboard reads run as APPSYNC_JS pipelines straight on the core table: no Lambda. */
@@ -172,7 +172,7 @@ export function attachDashboardResolvers(
   const cityMeta = fn("DashCityMeta", getFunction("meta", "'CITY#' + ctx.args.cityId", "'META'"));
   const cityConfig = fn("DashCityConfig", getFunction(
     "config", "'CITY#' + ctx.args.cityId", "'CONFIG#' + ctx.stash.meta.configVersion",
-    "if (!ctx.stash.meta) util.error('City not found', 'NotFound');",
+    "if (!ctx.stash.meta || !ctx.stash.meta.configVersion) return runtime.earlyReturn(null);",
   ));
   const caseFns = [fn("DashCaseRef", REF_FUNCTION), fn("DashCase", CASE_FUNCTION), fn("DashCaseReports", REPORTS_FUNCTION)];
 
@@ -183,7 +183,7 @@ export function attachDashboardResolvers(
     volunteers: [volunteers],
     shelters: [shelters],
     cityConfig: [cityMeta, cityConfig],
-    systemStatus: [weather],
+    systemStatus: [weather, cityMeta, cityConfig],
   };
   for (const fieldName of DASHBOARD_QUERIES) {
     const resolver = new appsync.CfnResolver(scope, `Dash${fieldName}`, {
