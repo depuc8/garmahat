@@ -16,8 +16,8 @@ infra/node_modules/.installed: infra/package.json infra/package-lock.json
 	touch $@
 
 lint: infra/node_modules/.installed
-	$(UV) ruff check . ../tools/smoke
-	$(UV) ruff format --check . ../tools/smoke
+	$(UV) ruff check . ../tools/smoke ../tools/seed
+	$(UV) ruff format --check . ../tools/smoke ../tools/seed
 	npm --prefix infra run lint
 
 test test-fast: infra/node_modules/.installed
@@ -39,6 +39,9 @@ deploy: infra/node_modules/.installed
 	@logs="$$HOME/garmahat-ops/logs"; mkdir -p "$$logs"; stamp=$$(date -u +%Y%m%dT%H%M%SZ); \
 		$(CDK) diff 2>&1 | tee "$$logs/diff-$$stamp.txt"; \
 		$(CDK) deploy --all --require-approval never 2>&1 | tee "$$logs/deploy-$$stamp.txt"
+
+seed-sim:
+	@$(UV) python ../tools/seed/sim_phones.py
 
 smoke:
 	@$(UV) python ../tools/smoke/smoke.py

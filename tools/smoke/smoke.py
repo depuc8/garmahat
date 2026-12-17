@@ -27,9 +27,10 @@ def run_smoke(
     clock: Callable[[], float] = monotonic,
     pause: Callable[[float], None] = sleep,
 ) -> bool:
+    reporters = [p for p in graphql(PHONES, {}, 10)["simPhones"] if p["role"] == "reporter"]
+    # Prefer the dedicated smoke phone so demo threads stay clean.
     reporter = next(
-        (phone for phone in graphql(PHONES, {}, 10)["simPhones"] if phone["role"] == "reporter"),
-        None,
+        (p for p in reporters if p["id"] == "zz-smoke"), reporters[0] if reporters else None
     )
     if reporter is None:
         return False
