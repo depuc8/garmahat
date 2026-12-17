@@ -1,0 +1,71 @@
+import { http, HttpResponse } from "msw";
+import { graphql } from "msw/graphql";
+import { mediaInfo, type SimMessage, type SimSendInput } from "@garmahat/shared";
+import { SIM_PHONES } from "./data";
+import { append, nextId, publish, thread } from "./store";
+
+export const REPLY_DELAY_MS = 800;
+
+function inboundPayload(i: SimSendInput): object {
+  switch (i.kind) {
+    case "text": return { text: i.text ?? "" };
+    case "interactive": return { id: i.interactiveId ?? "", title: i.interactiveTitle ?? "" };
+    case "location": return { lat: i.location?.lat ?? 0, lng: i.location?.lng ?? 0, name: i.locationName ?? "" };
+    case "audio": return { mediaKey: i.mediaKey ?? "", durationS: Math.round(mediaInfo(i.mediaKey ?? "")?.durationS ?? 0) };
+    case "image": return { mediaKey: i.mediaKey ?? "" };
+    default: return {};
+  }
+}
+
+const msg = (phoneId: string, direction: "in" | "out", kind: string, payload: object): SimMessage => ({
+  phoneId, id: nextId(), direction, kind, payload: JSON.stringify(payload), at: new Date().toISOString(),
+});
+
+/** Scripted outbound reply: ack text, reply buttons, location request (plus a list if asked). */
+export function scriptReply(phoneId: string, input: SimSendInput, delay = REPLY_DELAY_MS): void {
+  const caseId = "01MOCKCASE0000000000000000";
+  const steps: SimMessage[] = [
+    msg(phoneId, "out", "text", { text: "Got it. Your message was received by the simulated pipeline (AI: stub)." }),
+    msg(phoneId, "out", "interactive_buttons", {
+      body: "Is the person responsive?",
+      buttons: [
+        { id: `F|R|${caseId}|RESP|Y`, title: "Yes" },
+        { id: `F|R|${caseId}|RESP|N`, title: "No" },
+        { id: `F|R|${caseId}|RESP|U`, title: "Not sure" },
+      ],
+    }),
+    msg(phoneId, "out", "location_request", { body: "Please share the location of the person." }),
+  ];
+  if (input.kind === "text" && /list/i.test(input.text ?? "")) {
+    steps.push(msg(phoneId, "out", "interactive_list", {
+      body: "What do they need most?", button: "Choose need",
+      rows: ["Blanket", "Warm clothes", "Food", "Hot drink", "Shelter bed", "Medical help"].map((t, i) => ({
+        id: `N|R|${caseId}|${i}`, title: t, description: `Request: ${t.toLowerCase()}`,
+      })),
+    }));
+  }
+  steps.forEach((m, i) => setTimeout(() => publish(m), delay + i * 600));
+}
+
+const gql = graphql.link("*/graphql");
+
+export const handlers = [
+  gql.query("SimPhones", () => HttpResponse.json({ data: { simPhones: SIM_PHONES } })),
+  gql.query("SimThread", ({ variables }) => {
+    const { phoneId, limit } = variables as { phoneId: string; limit?: number };
+    return HttpResponse.json({ data: { simThread: thread(phoneId).slice(-(limit ?? 100)) } });
+  }),
+  gql.mutation("SimSend", ({ variables }) => {
+    const { input } = variables as { input: SimSendInput };
+    const echoed = msg(input.phoneId, "in", input.kind, inboundPayload(input));
+    append(echoed);
+    scriptReply(input.phoneId, input);
+    return HttpResponse.json({ data: { simSend: echoed } });
+  }),
+  gql.mutation("SimUploadUrl", ({ variables }) => {
+    const { phoneId, kind } = variables as { phoneId: string; kind: string };
+    const key = `sim/${phoneId}/${kind}-${nextId()}`;
+    return HttpResponse.json({ data: { simUploadUrl: { url: `https://sim-media.invalid/${key}`, key } } });
+  }),
+  http.put("https://sim-media.invalid/*", () => new HttpResponse(null, { status: 200 })),
+];
