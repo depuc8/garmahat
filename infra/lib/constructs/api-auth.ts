@@ -35,7 +35,7 @@ export function createStaffPool(scope: Construct): cognito.UserPool {
     generateSecretString: { passwordLength: 32, requireEachIncludedType: true, excludeCharacters: '"\\ ' },
   });
   const bootstrap = gmFunction(scope, "TestBotBootstrap", {
-    handler: "garmahat.handlers.sim_upload_url.bootstrap_test_bot",
+    handler: "garmahat.handlers.test_bot_bootstrap.handler",
     timeout: Duration.seconds(30),
   });
   secret.grantRead(bootstrap);

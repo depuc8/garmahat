@@ -1,4 +1,4 @@
-"""Simulator media and API provisioning entry points."""
+"""Presign simulator media uploads."""
 
 import json
 import os
@@ -6,11 +6,9 @@ import re
 from secrets import randbits
 from time import time_ns
 from typing import Any
-from urllib.request import Request, urlopen
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import ClientError
 
 MAX_BYTES = 5 * 1024 * 1024
 ULID_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -53,45 +51,3 @@ def handler(event: dict[str, Any], _context: object) -> str:
         ExpiresIn=300,
     )
     return json.dumps({"url": url, "key": key})
-
-
-def bootstrap_test_bot(event: dict[str, Any], _context: object) -> None:
-    """Create the test account idempotently and return only CloudFormation metadata."""
-    properties = event["ResourceProperties"]
-    pool_id = properties["UserPoolId"]
-    status = "SUCCESS"
-    try:
-        if event["RequestType"] != "Delete":
-            password = boto3.client("secretsmanager").get_secret_value(
-                SecretId=properties["SecretArn"]
-            )["SecretString"]
-            cognito = boto3.client("cognito-idp")
-            user = {"UserPoolId": pool_id, "Username": "test-bot"}
-            try:
-                cognito.admin_create_user(
-                    **user, TemporaryPassword=password, MessageAction="SUPPRESS"
-                )
-            except ClientError as error:
-                if error.response["Error"]["Code"] != "UsernameExistsException":
-                    raise
-            cognito.admin_set_user_password(**user, Password=password, Permanent=True)
-            cognito.admin_add_user_to_group(**user, GroupName="test-bot")
-    except Exception:  # noqa: BLE001
-        status = "FAILED"
-
-    body = json.dumps(
-        {
-            "Status": status,
-            "Reason": "Test bot provisioning failed" if status == "FAILED" else "Complete",
-            "PhysicalResourceId": f"{pool_id}/test-bot",
-            "StackId": event["StackId"],
-            "RequestId": event["RequestId"],
-            "LogicalResourceId": event["LogicalResourceId"],
-        }
-    ).encode()
-    request = Request(event["ResponseURL"], data=body, method="PUT", headers={"Content-Type": ""})
-    try:
-        with urlopen(request, timeout=5):
-            pass
-    except Exception:  # noqa: BLE001
-        raise RuntimeError("Could not signal test bot provisioning") from None

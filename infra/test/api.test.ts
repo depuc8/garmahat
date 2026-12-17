@@ -3,7 +3,8 @@ import { expect, test } from "vitest";
 import { createApp } from "../bin/garmahat";
 
 test("simulator API and stream have scoped permissions and expected configuration", () => {
-  const template = Template.fromJSON(createApp("ap-south-1").synth().getStackByName("Api").template);
+  const assembly = createApp("ap-south-1").synth();
+  const template = Template.fromJSON(assembly.getStackByName("Api").template);
   template.hasResourceProperties("AWS::Cognito::UserPool", {
     AdminCreateUserConfig: { AllowAdminCreateUserOnly: true },
   });
@@ -36,6 +37,24 @@ test("simulator API and stream have scoped permissions and expected configuratio
       Action: "sns:Publish", Effect: "Allow", Resource: variables.INBOUND_TOPIC_ARN,
     }]) },
   });
+  const publisher = template.getResourceId("AWS::Lambda::Function", {
+    Properties: { Handler: "garmahat.handlers.rt_publisher.handler" },
+  });
+  const data = Template.fromJSON(assembly.getStackByName("Data").template);
+  const coreTable = data.getResourceId("AWS::DynamoDB::Table", {
+    Properties: { TableName: "gm-dev-core" },
+  });
+  const dataKeyArn = data.findResources("AWS::DynamoDB::Table")[coreTable]
+    .Properties.SSESpecification.KMSMasterKeyId;
+  const publisherPolicies = template.findResources("AWS::IAM::Policy", {
+    Properties: { Roles: [{ Ref: functions[publisher].Properties.Role["Fn::GetAtt"][0] }] },
+  });
+  const publisherKmsStatements = Object.values(publisherPolicies)
+    .flatMap((policy) => policy.Properties.PolicyDocument.Statement)
+    .filter((statement) => [statement.Action].flat().some((action: string) => action.startsWith("kms:")));
+  expect(publisherKmsStatements).toEqual([
+    { Action: "kms:Decrypt", Effect: "Allow", Resource: dataKeyArn },
+  ]);
   for (const fn of Object.values(functions)) {
     expect(fn.Properties).not.toHaveProperty("ReservedConcurrentExecutions");
   }

@@ -80,6 +80,7 @@ export class ApiStack extends Stack {
       timeout: Duration.seconds(10),
     });
     api.grantMutation(publisher, "publishSimMessage");
+    props.dataKey.grant(publisher, "kms:Decrypt");
     const streamArn = props.table.tableStreamArn;
     if (!streamArn) throw new Error("The simulator table must have a stream");
     publisher.addToRolePolicy(new iam.PolicyStatement({
