@@ -11,17 +11,17 @@ def snapshot(clock: FakeClock) -> dict:
     def after(seconds: int) -> str:
         return stamp(clock.now() + timedelta(seconds=seconds))
 
-    return dict(
-        state="NEW",
-        dispatchEpoch=1,
-        eventSeq=7,
-        location={"point": {}},
-        contentUntil=after(30),
-        remindAt=after(120),
-        locationUntil=after(1800),
-        maxRounds=3,
-        escalateAt=after(720),
-    )
+    return {
+        "state": "NEW",
+        "dispatchEpoch": 1,
+        "eventSeq": 7,
+        "location": {"point": {}},
+        "contentUntil": after(30),
+        "remindAt": after(120),
+        "locationUntil": after(1800),
+        "maxRounds": 3,
+        "escalateAt": after(720),
+    }
 
 
 def test_content_and_location() -> None:

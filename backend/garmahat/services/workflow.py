@@ -37,9 +37,12 @@ def decide(case: dict, now: datetime, event: dict) -> dict:
         return dict(result, action="DONE")
     if not case.get("location") and now >= datetime.fromisoformat(case["locationUntil"]):
         return dict(result, action="GIVE_UP")
-    if not case.get("triageVersion") and case.get("awaiting") == "CONTENT":
-        if now < datetime.fromisoformat(case["contentUntil"]):
-            return wait("CONTENT", case["contentUntil"])
+    if (
+        not case.get("triageVersion")
+        and case.get("awaiting") == "CONTENT"
+        and now < datetime.fromisoformat(case["contentUntil"])
+    ):
+        return wait("CONTENT", case["contentUntil"])
     if not case.get("triageVersion") or case.get("lastReportId") != case.get("triagedReportId"):
         return dict(result, action="TRIAGE")
     if not case.get("location"):

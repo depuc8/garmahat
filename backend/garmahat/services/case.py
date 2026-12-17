@@ -63,7 +63,11 @@ class CaseService:
         writes.append(self.repo.put(f"REF#{case.short_ref}", caseId=case_id))
         item.update(type="Case", night=night, unassignedSince=at)
         if event.type == "case.created":
-            item.update(lastContentAt=at, location=location or None)
+            item.update(
+                lastContentAt=at,
+                location=location or None,
+                lastReportId=event.payload.get("report_id"),
+            )
         writes.append(self.repo.put(f"CASE#{case_id}", **item))
         writes.extend(related)
         return self._apply(case_id, writes)
@@ -93,7 +97,7 @@ class CaseService:
         at = stamp(now)
         changes = {"state": target or case.state, "updatedAt": at}
         if event.type == "case.content_added":
-            changes.update(lastContentAt=at)
+            changes.update(lastContentAt=at, lastReportId=event.payload.get("report_id"))
             if location:
                 changes.update(location=location)
             if case.awaiting == ("LOCATION" if location else "CONTENT"):

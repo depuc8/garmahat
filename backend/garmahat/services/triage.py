@@ -126,7 +126,7 @@ class TriageService:
             n.item == "medical_help" for n in facts.needs
         ):
             facts.needs = [*facts.needs[:11], Need(item="medical_help", quantity=1)]
-        if fallback:
+        if fallback or not text.strip():
             triage = replace(triage, review_audio=cues.review_audio, flags=cues.flags)
         breakdown = score(triage, request.inputs)
         facts.missing_info = [] if breakdown.level == "CRITICAL" else questions(facts, text)
@@ -153,7 +153,9 @@ class TriageService:
             ai_generated_fields=["summary_en", "summary_local", "rationale"],
         )
 
-    def run(self, repo: CaseRepository, request: TriageRequest) -> TriageRecord:
+    def run(
+        self, repo: CaseRepository, request: TriageRequest, *, expected_version: int | None = None
+    ) -> TriageRecord:
         """Use the same triage version on replay. Supply all content in chronological order."""
         case_id, version = request.case_id, request.version
         sk = f"TRIAGE#{version}"
@@ -161,6 +163,8 @@ class TriageService:
         if existing := repo.read(case_id, sk):
             return TriageRecord.model_validate(existing["record"])
         case = Case.model_validate(meta)
+        if expected_version is not None and expected_version != case.version:
+            raise ConditionFailed("case changed while gathering reports")
         if version != meta.get("triageVersion", 0) + 1:
             raise ValueError("out of sequence triage")
         record = self.assess(request, repo.clock.now())
@@ -177,6 +181,10 @@ class TriageService:
             "urgencyScore": record.score_breakdown.score,
             "updatedAt": stamp(record.created_at),
         }
+        if expected_version is not None:
+            changes["triagedReportId"] = meta.get("lastReportId")
+            if case.awaiting == "CONTENT":
+                changes["awaiting"] = None
         if not record.validation.valid or output.report_kind == "not_a_report":
             changes["flags"] = sorted({*case.flags, "NEEDS_REVIEW"})
         try:

@@ -176,16 +176,16 @@ def test_race_9(service: CaseService, kind: str, arm_first: bool) -> None:
     repo, client = service.repo, Mock()
     case = service.create("c", event(1), night=NIGHT)
     later = "2026-12-17T00:01:00.000000Z"
-    meta = dict(
-        state="NEW",
-        contentUntil=later,
-        locationUntil=later,
-        remindAt=later,
-        triageVersion=1,
-        location={"point": {}},
-        round=1,
-        maxRounds=3,
-    )
+    meta = {
+        "state": "NEW",
+        "contentUntil": later,
+        "locationUntil": later,
+        "remindAt": later,
+        "triageVersion": 1,
+        "location": {"point": {}},
+        "round": 1,
+        "maxRounds": 3,
+    }
     if kind == "CONTENT":
         meta.update(awaiting=kind, triageVersion=0)
     elif kind == "LOCATION":
@@ -200,7 +200,7 @@ def test_race_9(service: CaseService, kind: str, arm_first: bool) -> None:
     if arm_first:
         arm(repo, client, task)
         arm(repo, client, task)
-        assert repo.read("c")["wait"] == dict(kind=kind, token="first", seen=task["seen"])
+        assert repo.read("c")["wait"] == {"kind": kind, "token": "first", "seen": task["seen"]}
     # A level change bumps eventSeq without changing state, epoch or round.
     repo.commit(repo.update(repo.get("c"), {"state": meta["state"], "urgencyLevel": "HIGH"}))
     signal("c", repo=repo, client=client)
@@ -224,7 +224,7 @@ def test_signal_cleanup(service: CaseService, code: str) -> None:
 
     repo, client = service.repo, Mock()
     service.create("c", event(1), night=NIGHT)
-    task = dict(caseId="c", seen=1, token="old", kind="CONTENT")
+    task = {"caseId": "c", "seen": 1, "token": "old", "kind": "CONTENT"}
     arm(repo, client, task)
     client.send_task_success.side_effect = ClientError({"Error": {"Code": code}}, "SendTaskSuccess")
     if code == "Throttling":

@@ -24,7 +24,10 @@ class CaseRepository:
         self.client, self.table, self.clock = client, table, clock
 
     def read(self, case_id: str, sk: str = "META") -> dict:
-        key = encode({"PK": f"CASE#{case_id}", "SK": sk})
+        return self.read_item(f"CASE#{case_id}", sk)
+
+    def read_item(self, pk: str, sk: str = "META") -> dict:
+        key = encode({"PK": pk, "SK": sk})
         row = self.client.get_item(TableName=self.table, Key=key, ConsistentRead=True)
         return {k: TypeDeserializer().deserialize(v) for k, v in row.get("Item", {}).items()}
 
