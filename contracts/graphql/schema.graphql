@@ -184,6 +184,8 @@ type Shelter @aws_cognito_user_pools {
   fresh: Boolean!
   openingHours: String
   active: Boolean!
+  "True when a caretaker phone is linked, so promptBeds can be used."
+  hasCaretaker: Boolean!
 }
 
 type CollectionPoint { id: ID! name: String! point: GeoPoint! hours: String stock: [ItemQty!]! reserved: [ItemQty!]! }
