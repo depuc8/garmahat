@@ -325,3 +325,5 @@ def test_patna_ranked_offers(table: Any, ddb: BaseClient, level: str, size: int,
         assert reason["timeBucket"] == reason["effectiveTimeS"] // 120
         assert reason["maxTravelS"] == 1500 and not reason["recentPassOverride"]
         assert "phone" not in str(offer).lower() and "+91" not in str(offer)
+        vol_name = str(repo.read_item(f"VOL#{offer['volunteerId']}")["name"])
+        assert offer["volunteerName"] == vol_name.split()[0]
