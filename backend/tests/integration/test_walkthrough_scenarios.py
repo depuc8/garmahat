@@ -100,7 +100,7 @@ def test_s2_prepares_race_and_sends_pin_then_text(
     ]
     assert sent[0]["location"] == pin
     assert sent[1]["text"] == s2.TEXT
-    assert "tap Accept on two phones at once" in capsys.readouterr().out
+    assert "Priya (volunteer web view) and Aman (simulated phone)" in capsys.readouterr().out
 
 
 def test_s3_and_timers_restore_preserve_previous_config(

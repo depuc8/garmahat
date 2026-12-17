@@ -18,4 +18,7 @@ POSITIONS = {
 
 def play(repo: CaseRepository, graphql: Graphql) -> str:
     send_report(repo, graphql, PIN, TEXT)
-    return "Offers go to Aman, Neha, Kabir and Priya: tap Accept on two phones at once."
+    return (
+        "Round 1 offers go to the two nearest: Priya (volunteer web view) and Aman (simulated phone). "
+        "Tap Accept on both at once; Neha and Kabir are standby for round 2."
+    )
