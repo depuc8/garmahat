@@ -342,3 +342,31 @@ def test_workflow_intake(table: Any, clock: FakeClock, ddb: BaseClient, pin: boo
         location_timeout(repo, table, repo.get(cid), final=True)
         assert decision(repo, event)["action"] == "DONE"
         assert "NEEDS_REVIEW" in repo.get(cid).flags
+
+
+def test_intake_signals_after_commit(
+    table: Any, clock: FakeClock, ddb: BaseClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from garmahat.services import workflow
+
+    class Exists(Exception):
+        pass
+
+    client = Mock()
+    client.exceptions.ExecutionAlreadyExists = Exists
+    client.start_execution.side_effect = Exists
+    repo = CaseRepository(ddb, table.name, clock)
+    monkeypatch.setenv("CASE_WORKFLOW_ARN", "machine")
+    monkeypatch.setattr(workflow, "repository", lambda: repo)
+    monkeypatch.setattr(boto3, "client", lambda _: client)
+    receive(inbound(TEXT))
+    cid = items(table, "CASE#", "META")[0]["caseId"]
+    client.start_execution.assert_called_once()
+    for kind, data in [("LOCATION", PIN), ("ROUND", TEXT)]:
+        seen = repo.get(cid).event_seq
+        workflow.arm(repo, client, {"caseId": cid, "kind": kind, "seen": seen, "token": kind})
+        receive(inbound(data))
+        assert repo.get(cid).event_seq == seen + 1
+        assert "wait" not in repo.read(cid)
+        assert client.send_task_success.call_args.kwargs["taskToken"] == kind
+    assert client.send_task_success.call_count == 2

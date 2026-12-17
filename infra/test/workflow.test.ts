@@ -1,0 +1,51 @@
+import { Template } from "aws-cdk-lib/assertions";
+import { expect, test } from "vitest";
+import { createApp } from "../bin/garmahat";
+
+test("case machine, callback timeout, and per-function workflow permissions", () => {
+  const assembly = createApp().synth();
+  const core = Template.fromJSON(assembly.getStackByName("Core").template);
+  core.resourceCountIs("AWS::StepFunctions::StateMachine", 1);
+  const [id, machine] = Object.entries(core.findResources("AWS::StepFunctions::StateMachine"))[0];
+  expect(machine.Properties).toMatchObject({
+    StateMachineType: "STANDARD", TracingConfiguration: { Enabled: true },
+  });
+  const parts = machine.Properties.DefinitionString["Fn::Join"][1] as unknown[];
+  const definition = JSON.parse(parts.map(p => typeof p === "string" ? p : "ref").join(""));
+  expect(definition.StartAt).toBe("Decide");
+  expect(definition.States.ArmWait).toMatchObject({
+    Resource: expect.stringContaining("lambda:invoke.waitForTaskToken"),
+    TimeoutSecondsPath: "$.seconds", Next: "Decide", ResultPath: null,
+    Catch: expect.arrayContaining([expect.objectContaining({ ErrorEquals: ["States.Timeout"], Next: "Deadline" })]),
+  });
+  expect(definition.States.ArmWait.Parameters.Payload).toEqual({
+    "caseId.$": "$.caseId", "kind.$": "$.kind", "seen.$": "$.seen", "token.$": "$$.Task.Token",
+  });
+  expect(definition.States.Deadline).toEqual({ Type: "Wait", TimestampPath: "$.deadline", Next: "Decide" });
+  const grants = (template: Template, handler: string) => {
+    const [fn] = Object.values(template.findResources("AWS::Lambda::Function", { Properties: { Handler: handler } }));
+    expect(fn.Properties).not.toHaveProperty("ReservedConcurrentExecutions");
+    const role = fn.Properties.Role["Fn::GetAtt"][0];
+    return Object.values(template.findResources("AWS::IAM::Policy", { Properties: { Roles: [{ Ref: role }] } }))
+      .flatMap(policy => policy.Properties.PolicyDocument.Statement)
+      .flatMap(s => [s.Action].flat().map(action => ({ action, resource: s.Resource })));
+  };
+  const decide = grants(core, "garmahat.services.workflow.decider");
+  const arm = grants(core, "garmahat.services.workflow.arm_wait");
+  for (const list of [decide, arm]) {
+    expect(list.filter(g => /^(dynamodb|kms):/.test(g.action)).every(g => g.resource !== "*")).toBe(true);
+  }
+  expect(decide.filter(g => /^(dynamodb|states):/.test(g.action)).map(g => g.action))
+    .toEqual(["dynamodb:GetItem", "dynamodb:Query"]);
+  expect(arm.filter(g => g.action.startsWith("dynamodb:")).map(g => g.action)).toEqual(["dynamodb:UpdateItem"]);
+  expect(arm.filter(g => g.action.startsWith("states:"))).toEqual([
+    { action: "states:SendTaskSuccess", resource: { Ref: id } },
+  ]);
+  for (const [stack, handler] of [["Api", "report_api"], ["Channels", "wa_inbound"]]) {
+    const template = Template.fromJSON(assembly.getStackByName(stack).template);
+    const intake = grants(template, "garmahat.handlers." + handler + ".handler");
+    const states = intake.filter(g => g.action.startsWith("states:"));
+    expect(states.map(g => g.action).sort()).toEqual(["states:SendTaskSuccess", "states:StartExecution"]);
+    for (const grant of states) expect(grant.resource["Fn::ImportValue"]).toContain(id);
+  }
+}, 60000);
