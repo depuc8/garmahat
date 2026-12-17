@@ -31,6 +31,7 @@ const mkOffer = (n: number, name: string, state: Offer["state"], extra: Partial<
 
 describe("live case detail", () => {
   it("one onCaseChange triggers one refetch and the chips update", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const spy = vi.spyOn(dashClient, "caseById");
     let fire: (c: CaseChange) => void = () => {};
     vi.spyOn(dashClient, "onCaseChange").mockImplementation((_c, _m, cb) => { fire = cb; return () => {}; });
@@ -43,10 +44,11 @@ describe("live case detail", () => {
     c.offers[0]!.state = "ACCEPTED"; c.offers[1]!.state = "LOST_RACE"; c.offers[1]!.respondedAt = new Date().toISOString();
     const change = { cityId: "patna", mode: "REAL", caseId: "case-3", version: 9, removed: false, summary: "{}" } as CaseChange;
     act(() => { fire(change); fire(change); fire({ ...change, caseId: "other" }); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
     await waitFor(() => expect(within(screen.getByRole("rowheader", { name: /Neha/ }).closest("tr")!).getByText("Accepted")).toBeInTheDocument());
     expect(within(screen.getByRole("rowheader", { name: /Ishaan/ }).closest("tr")!).getByText("Lost race")).toBeInTheDocument();
     expect(spy).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole("status")).toHaveTextContent("Neha accepted");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Neha accepted"));
   });
 
   it("polls every 5 s while the subscription is down and stops on unmount", async () => {
