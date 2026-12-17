@@ -17,7 +17,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .gm-toolbar h1 { font-size: 18px; margin: 0; flex: 1; }
 .gm-grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
 @media (min-width: 640px) { .gm-grid { grid-template-columns: repeat(2, 1fr); } }
-@media (min-width: 1280px) { .gm-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); } }
+@media (min-width: 1280px) { .gm-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); } }
 .gm-grid .gm-phone:not(.gm-phone-full) { width: 100%; }
 .gm-simhead { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--border, #333); }
 .gm-simhead .gm-spacer { flex: 1; }
@@ -60,11 +60,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .gm-modal { position: absolute; inset: auto 0 56px 0; background: var(--panel-2); border-top: 1px solid var(--line); padding: 10px; z-index: 5; }
 .gm-row-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .gm-composer { display: flex; gap: 4px; padding: 8px; background: var(--panel-2); border-top: 1px solid var(--line); align-items: center; }
-.gm-composer .gm-btn { margin-top: 0; }
+.gm-composer .gm-btn { margin-top: 0; flex: none; white-space: nowrap; }
+.gm-composer .gm-icon { flex: none; }
 .gm-icon { background: none; border: 0; padding: 4px; font-size: 16px; border-radius: 6px; }
 .gm-icon:hover:not(:disabled) { background: var(--panel); }
 .gm-rec { background: #5a1f1f; }
-.gm-input { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 99px; color: var(--text); padding: 6px 12px; }
+.gm-input { flex: 1 1 auto; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 99px; color: var(--text); padding: 6px 12px; }
 .gm-soon { max-width: 520px; margin: 20vh auto; text-align: center; padding: 0 16px; }
 
 /* Dashboard */
