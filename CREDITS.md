@@ -54,6 +54,7 @@ in the same pull request that adds it.
 | boto3 | Apache-2.0 | AWS Lambda clients, smoke authentication and DynamoDB Local tests |
 | botocore | Apache-2.0 | SigV4 signing, presigned uploads and client errors |
 | jsonschema | MIT | Draft 2020-12 schema and example validation |
+| strands-agents | Apache-2.0 | Structured extraction using a Strands Agent and BedrockModel |
 | referencing | MIT | Offline JSON Schema reference registry |
 | rfc3339-validator | MIT | Validate date-time formats in contract examples |
 | graphql-core | MIT | Compile the AppSync schema in tests |
