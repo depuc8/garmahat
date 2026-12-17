@@ -5,6 +5,7 @@ from botocore.exceptions import ClientError
 
 from garmahat.adapters.dynamo import CaseRepository
 from garmahat.domain.case_transitions import OPEN
+from garmahat.domain.seed_values import SEED_BAG
 from garmahat.services.case import stamp
 from garmahat.services.ops_reset import OpsReset
 from tests.integration.conftest import World
@@ -51,8 +52,8 @@ def test_reset_closes_cases_frees_volunteer_refills_bag_and_is_idempotent(world:
     now = stamp(world.clock.now())
     cases = {s: world.case(s) for s in OPEN}
     resolved = world.case("RESOLVED", GSI1PK=None)
-    aman = world.volunteer("Aman Test", bag={"blanket": 0, "food": 3}, activeCount=1)
-    kabir = world.volunteer("Kabir Test", bag={"blanket": 2}, activeCount=1)
+    aman = world.volunteer("Aman Test", bag=SEED_BAG | {"blanket": 1, "food": 3}, activeCount=1)
+    kabir = world.volunteer("Kabir Test", bag=SEED_BAG | {"hot_meal": 0}, activeCount=1)
     cid = cases["ASSIGNED"]
     for case_id, vid in ((cid, aman), (cases["ON_SITE"], kabir)):
         world.put(PK=f"CASE#{case_id}", SK="ASSIGN#1", volunteerId=vid, claimedAt=now)
@@ -70,7 +71,7 @@ def test_reset_closes_cases_frees_volunteer_refills_bag_and_is_idempotent(world:
                 UpdateExpression="SET " + change,
                 ExpressionAttributeValues=values,
             )
-    neha = world.volunteer("Neha Test", bag={})
+    neha = world.volunteer("Neha Test", bag=dict(SEED_BAG))
     world.offer(cases["DISPATCHING"], neha)
     world.offer(cases["ESCALATED"], neha, state="PASSED")
     world.put(PK="SHELTER#s1", SK="META", id="s1", capacity=12, freeBeds=3)
@@ -108,14 +109,17 @@ def test_reset_closes_cases_frees_volunteer_refills_bag_and_is_idempotent(world:
     assert world.state(f"{cases['ESCALATED']}.1.1.{neha}") == "PASSED"
     assigned = world.get(f"VOL#{aman}")
     assert assigned["activeCount"] == 0 and "activeCaseId" not in assigned
-    assert assigned["bag"] == {}
+    assert assigned["bag"] == SEED_BAG
     assert world.get(f"CASE#{cid}", "ASSIGN#1")["releaseReason"] == "WALKTHROUGH_RESET"
     ledger = rows(repo, f"HOLDER#VOL#{aman}", "LEDGER#")
-    assert [(r["item"], r["qty"], r["balanceAfter"]) for r in ledger] == [("food", -3, 0)]
-    assert ledger[0]["reason"] == "WALKTHROUGH_RESET"
+    assert sorted((r["item"], r["qty"], r["balanceAfter"]) for r in ledger) == [
+        ("blanket", 3, 4),
+        ("food", -3, 0),
+    ]
+    assert {r["reason"] for r in ledger} == {"WALKTHROUGH_RESET"}
     owed = rows(repo, f"HOLDER#VOL#{kabir}", "LEDGER#")
-    assert [(r["item"], r["qty"]) for r in owed] == [("blanket", -2)]
-    assert world.get(f"VOL#{kabir}")["bag"] == {}
+    assert [(r["item"], r["qty"]) for r in owed] == [("hot_meal", 2)]
+    assert world.get(f"VOL#{kabir}")["bag"] == SEED_BAG
     assert world.get("SHELTER#s1")["freeBeds"] == 12
     assert world.get("SHELTER#s2")["freeBeds"] == 8
     beds = rows(repo, "SHELTER#s1", "BED#")
