@@ -86,6 +86,13 @@ function buildCase(s: Seed): Case {
     outcomes: [], cancelReason: null, mergedInto: null, parentCaseId: null, flags: s.flags ?? [],
     createdAt: ago(s.min), unassignedSince: s.assigned ? null : ago(s.min - 2), closedAt: null,
     timeline: { items: s.timeline, nextToken: null },
+    trace: {
+      executionArn: `arn:aws:states:ap-south-1:000000000000:execution:mock:case-${s.n}`,
+      executionConsoleUrl: `https://ap-south-1.console.aws.amazon.com/states/home?region=ap-south-1#/v2/executions/details/mock-case-${s.n}`,
+      logsInsightsUrl: `https://ap-south-1.console.aws.amazon.com/cloudwatch/home?region=ap-south-1#logsV2:logs-insights?case_id=case-${s.n}`,
+      triageRecord: JSON.stringify({ engine: "stub", modelId: "stub-llm/1.0", latencyMs: 40 + s.n }),
+      transcriptUrl: `https://example.invalid/mock/transcripts/case-${s.n}`,
+    },
   };
 }
 

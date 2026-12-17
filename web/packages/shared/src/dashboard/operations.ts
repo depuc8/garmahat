@@ -42,6 +42,7 @@ const caseFields = (limit: string): string => `
         volunteerId volunteerName claimedAt etaS reachedAt releasedAt releaseReason recommendedShelterId
       }
       outcomes cancelReason mergedInto parentCaseId flags createdAt unassignedSince closedAt
+      trace { executionArn executionConsoleUrl logsInsightsUrl triageRecord transcriptUrl }
       timeline(limit: ${limit}) { items { at actor action fromState toState reason details } nextToken }
 `;
 

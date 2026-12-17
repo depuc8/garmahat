@@ -57,6 +57,11 @@ export interface TimelineEvent {
 }
 export interface TimelinePage { items: TimelineEvent[]; nextToken: string | null }
 
+export interface CaseTrace {
+  executionArn: string | null; executionConsoleUrl: string | null; logsInsightsUrl: string;
+  triageRecord: string | null; transcriptUrl: string | null;
+}
+
 export interface Case {
   id: string; shortRef: string; cityId: string; mode: Mode; state: CaseState;
   urgencyScore: number; urgencyLevel: UrgencyLevel; medicalFlag: boolean;
@@ -66,6 +71,8 @@ export interface Case {
   mergedInto: string | null; parentCaseId: string | null; flags: string[];
   createdAt: string; unassignedSince: string | null; closedAt: string | null;
   timeline: TimelinePage;
+  /** Null until the backend fills it in (B21). */
+  trace?: CaseTrace | null;
 }
 
 export interface CaseSummary {

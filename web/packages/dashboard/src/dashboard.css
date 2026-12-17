@@ -62,3 +62,24 @@ a { color: var(--accent); }
 .gm-dialog { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; width: min(420px, 92vw); display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .gm-dialog canvas { background: #fff; border-radius: 8px; padding: 8px; }
 .gm-dialog-url { width: 100%; font-size: 11px; word-break: break-all; user-select: all; color: var(--muted); }
+
+/* Offers race panel */
+.gm-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.gm-ostate { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+.gm-ostate-pending { color: var(--text, inherit); border-color: var(--muted); animation: gm-pulse 1.4s ease-in-out infinite; }
+.gm-ostate-accepted { color: #4fd18b; border-color: #4fd18b; }
+.gm-ostate-lost_race { color: #f0c674; border-color: #f0c674; }
+.gm-ostate-withdrawn { color: #9aa0a6; border-color: #6b7075; }
+.gm-ostate-passed, .gm-ostate-expired { color: var(--muted); opacity: .75; }
+.gm-flip { animation: gm-flip .6s ease-out; }
+@keyframes gm-pulse { 50% { opacity: .45; } }
+@keyframes gm-flip { from { transform: scale(1.35); box-shadow: 0 0 0 4px currentColor; } to { transform: scale(1); box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .gm-ostate-pending, .gm-flip { animation: none; } }
+.gm-offers th[scope="row"] { font-weight: 500; }
+.gm-round-row th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+.gm-why summary { font-size: 11px; color: var(--muted); cursor: pointer; }
+.gm-why .gm-dl { margin: 4px 0 0; font-size: 12px; }
+.gm-why .gm-dl > div { display: contents; }
+.gm-race-caption { margin: 8px 0 0; color: #f0c674; font-size: 13px; }
+.gm-trace summary { cursor: pointer; font-weight: 600; }
+.gm-trace-links { margin: 8px 0; padding-left: 18px; }
