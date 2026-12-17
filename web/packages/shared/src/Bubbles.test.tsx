@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { SimClient } from "./client";
 import { MessageBubble } from "./components/Bubbles";
 import type { SimMessage } from "./types";
 
@@ -34,6 +35,36 @@ describe("bubbles", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(10);
     await userEvent.click(screen.getByRole("button", { name: /Row 3/ }));
     expect(a.onTap).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: "r3", title: "Row 3" }));
+  });
+
+  it("loads one signed URL for audio bubbles without a local upload", async () => {
+    const url = "https://media.example.test/outcome.ogg";
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
+      data: { simMediaUrl: JSON.stringify({ url, expiresAt: new Date(Date.now() + 300_000).toISOString() }) },
+    })));
+    const client = new SimClient({ fetchImpl });
+    const mediaKey = "out/c/NOT_FOUND/en-IN.ogg";
+    render(<>
+      <MessageBubble message={msg("audio", { mediaKey })} actions={actions()} client={client} />
+      <MessageBubble message={msg("audio", { mediaKey }, "m2")} actions={actions()} client={client} />
+    </>);
+    expect(screen.getAllByText("Loading audio…")).toHaveLength(2);
+    const players = await screen.findAllByLabelText("Voice message");
+    expect(players).toHaveLength(2);
+    expect(players.map(p => p.getAttribute("src"))).toEqual([url, url]);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body))).toMatchObject({
+      query: expect.stringContaining("simMediaUrl"),
+      variables: { phoneId: "p1", mediaKey },
+    });
+  });
+
+  it("shows audio unavailable when signing fails", async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockRejectedValue(new Error("Unauthorized"));
+    render(<MessageBubble message={msg("audio", { mediaKey: "out/c/NOT_FOUND/en-IN.ogg" })}
+      actions={actions()} client={new SimClient({ fetchImpl })} />);
+    expect(await screen.findByText("Audio unavailable")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Voice message")).toBeNull();
   });
 
   it("location request button opens the picker callback", async () => {

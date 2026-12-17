@@ -129,3 +129,53 @@ def test_upload_presigns_type_and_length(
 def test_upload_rejects_unsupported_type_and_invalid_length(content_type: str, length: str) -> None:
     with pytest.raises(ValueError):
         sim_upload_url.handler(upload_event(content_type, length), None)
+
+
+@pytest.mark.parametrize(
+    ("phone", "key", "bucket"),
+    [
+        ("p1", "sim-media/p1/" + "A" * 26, "uploads"),
+        ("p2", "sim-media/p1/" + "A" * 26, None),
+        ("p1", "sim-media/p1/../p2/" + "A" * 26, None),
+        ("p1", "out/c/NOT_FOUND/en-IN.ogg", "outcomes"),
+        ("p2", "out/c/NOT_FOUND/en-IN.ogg", None),
+        ("p1", "out/c/NOT_FOUND/hi-IN.ogg", None),
+        ("p1", "media/private", None),
+    ],
+)
+def test_sim_media_url_uses_phone_ownership(
+    monkeypatch: pytest.MonkeyPatch, phone: str, key: str, bucket: str | None
+) -> None:
+    from datetime import UTC, datetime
+    from unittest.mock import Mock
+
+    signer = Mock()
+    signer.generate_presigned_url.return_value = "https://s3.test/clip"
+    monkeypatch.setattr(sim_upload_url.boto3, "client", lambda *args, **kwargs: signer)
+    monkeypatch.setenv("SIM_MEDIA_BUCKET", "uploads")
+    monkeypatch.setenv("AUDIO_OUT_BUCKET", "outcomes")
+
+    def query(pk: str, prefix: str) -> list[dict]:
+        assert pk == f"SIMPHONE#{phone}" and prefix == "MSG#"
+        return [
+            {
+                "direction": "out" if pk == "SIMPHONE#p1" else "in",
+                "kind": "audio",
+                "payload": json.dumps({"mediaKey": "out/c/NOT_FOUND/en-IN.ogg"}),
+            }
+        ]
+
+    monkeypatch.setattr(sim_upload_url, "repository", lambda: SimpleNamespace(query=query))
+    result = sim_upload_url.handler(
+        {"operation": "read", "arguments": {"phoneId": phone, "mediaKey": key}}, None
+    )
+    if bucket is None:
+        assert result is None
+        signer.generate_presigned_url.assert_not_called()
+    else:
+        assert result and result["url"] == "https://s3.test/clip"
+        remaining = datetime.fromisoformat(result["expiresAt"]) - datetime.now(UTC)
+        assert 299 < remaining.total_seconds() <= 300
+        signer.generate_presigned_url.assert_called_once_with(
+            "get_object", Params={"Bucket": bucket, "Key": key}, ExpiresIn=300
+        )

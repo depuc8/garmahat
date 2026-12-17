@@ -64,7 +64,7 @@ export function PhoneSim({ client, phone, fullScreen = false }: {
       <div className="gm-chat" role="log" aria-live="polite" aria-label={`Chat with ${phone.label}`}>
         {messages.length === 0 && <p className="gm-empty">No messages yet. Say hello.</p>}
         {messages.map((m) => (
-          <MessageBubble key={m.id} message={m} actions={{
+          <MessageBubble key={m.id} message={m} client={client} actions={{
             onTap: (msg, tapped) => void send(buildTapInput(phone.id, msg.id, tapped)),
             onShareLocation: () => setPicking(true),
           }} />

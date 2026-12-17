@@ -15,6 +15,11 @@ class PartyRef:
 
 
 @dataclass(frozen=True)
+class AudioAttachment:
+    key: str
+
+
+@dataclass(frozen=True)
 class OutboundMessage:
     to: PartyRef
     key: str
@@ -24,6 +29,7 @@ class OutboundMessage:
     drill_id: str | None = None
     case_ref: str | None = None
     interaction: Literal["location_request"] | None = None
+    attachments: tuple[AudioAttachment, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -2,6 +2,7 @@ export const dev = {
   stage: "dev",
   env: { account: "515138402412", region: "ap-south-1" },
   channel: { primary: "sim" },
+  outcome_voice_note: true,
   llm: { client: "stub", models: {} },
   routing: {
     matrix: "straight" as "straight" | "location",

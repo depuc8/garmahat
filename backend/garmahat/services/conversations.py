@@ -73,7 +73,13 @@ class Conversations:
             party = {"channel": link["channel"], "id": link["SK"].removeprefix("REPORTER#")}
             if party["channel"] != "web":
                 messenger.contact(
-                    self.table, party, "reporter", "reporter." + key, assignment["offerId"], params
+                    self.table,
+                    party,
+                    "reporter",
+                    "reporter." + key,
+                    assignment["offerId"],
+                    params,
+                    outcomes=meta.get("outcomes") if key == "closed" else None,
                 )
 
     def _signal(self, cid: str, action: str) -> None:

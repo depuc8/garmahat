@@ -58,6 +58,22 @@ export function attachSimulatorResolvers(
     source.createResolver(fieldName, { typeName: "Mutation", fieldName });
   }
 
+  upload.createResolver("simMediaUrl", {
+    typeName: "Query", fieldName: "simMediaUrl", runtime,
+    code: appsync.Code.fromInline(`
+import { util } from '@aws-appsync/utils';
+
+export function request(ctx) {
+  return { operation: 'Invoke', payload: { operation: 'read', arguments: ctx.args } };
+}
+export function response(ctx) {
+  if (ctx.error) util.error('Could not sign simulator media', ctx.error.type);
+  if (!ctx.result) util.unauthorized();
+  return ctx.result;
+}
+`),
+  });
+
   none.createResolver("publishSimMessage", {
     typeName: "Mutation", fieldName: "publishSimMessage", runtime,
     code: appsync.Code.fromInline(`
