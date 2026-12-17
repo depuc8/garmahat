@@ -172,7 +172,8 @@ export function attachVolunteerResolvers(scope: Construct, api: appsync.GraphqlA
       "payload":{"identity":$util.toJson($ctx.identity),"arguments":$util.toJson($ctx.args),
         "info":{"fieldName":"promptBeds"},"requestId":"$util.autoId()"}
     }`),
-    responseMappingTemplate: appsync.MappingTemplate.lambdaResult(),
+    responseMappingTemplate: appsync.MappingTemplate.fromString(
+      "#if($ctx.error)$util.error($ctx.error.message, $ctx.error.type)#end\n$util.toJson($ctx.result)"),
   });
   for (const fieldName of ["pendingOffers", "activeCase"]) {
     offers.createResolver(fieldName, { typeName: "VolunteerSelf", fieldName });
