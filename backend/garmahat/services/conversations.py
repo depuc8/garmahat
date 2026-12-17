@@ -58,13 +58,20 @@ class Conversations:
     def _tell(self, vid: str, oid: str, key: str, **params: str) -> str:
         cid, epoch, number, _ = parse_offer_id(oid)
         params.update(case_id=cid, epoch=str(epoch), round=str(number), volunteer_id=vid)
+        if ref := self.repo.read(cid).get("shortRef"):
+            params.setdefault("case_ref", ref)
         vol = self.repo.read_item(f"VOL#{vid}")
         party = vol.get("party") or {"id": vid, "channel": "web"}
         return messenger.contact(self.table, party, "volunteer", "volunteer." + key, oid, params)
 
     def _report(self, meta: dict, assignment: dict, key: str) -> None:
         vol = self.repo.read_item("VOL#" + assignment["volunteerId"])
-        params = {"name": vol["name"].split()[0], "minutes": minutes(assignment["etaS"])}
+        params = {
+            "name": vol["name"].split()[0],
+            "minutes": minutes(assignment["etaS"]),
+            "case_id": meta["caseId"],
+            "case_ref": meta["shortRef"],
+        }
         for link in self.repo.query(meta["PK"], "REPORTER#"):
             party = {"channel": link["channel"], "id": link["SK"].removeprefix("REPORTER#")}
             if party["channel"] != "web":

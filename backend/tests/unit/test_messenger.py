@@ -72,3 +72,20 @@ def test_media_routing() -> None:
         originationPhoneNumberId="origin",
         destinationS3File={"bucketName": "media", "key": "audio/"},
     )
+
+
+def test_text_shows_short_ref_but_buttons_keep_case_id() -> None:
+    to = PartyRef("vol-1", "volunteer", "sim", "en")
+    params = {
+        "case_id": "01CASE",
+        "case_ref": "GM-0042",
+        "epoch": "1",
+        "round": "1",
+        "volunteer_id": "vol-1",
+        "need": "1 × blanket",
+        "place": "900 m",
+        "minutes": "12",
+    }
+    rendered = messenger.render(OutboundMessage(to, "volunteer.offer", "r1", params))
+    assert "GM-0042" in rendered.payload["body"] and "01CASE" not in rendered.payload["body"]
+    assert all("|01CASE|" in b["id"] for b in rendered.payload["buttons"])

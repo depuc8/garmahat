@@ -24,7 +24,9 @@ def render(msg: OutboundMessage) -> Rendered:
     entry = CATALOGUE[msg.key]
     lang = "hi-Deva" if msg.to.language == "hi" else msg.to.language
     params = dict(msg.params, mode="R" if msg.mode == "real" else f"D.{msg.drill_id}")
-    body = entry[lang].format_map(params)
+    # People read the short reference (GM-0042); button IDs keep the case ID.
+    shown = dict(params, case_id=params["case_ref"]) if "case_ref" in params else params
+    body = entry[lang].format_map(shown)
     if msg.interaction == "location_request":
         return Rendered("location_request", {"body": body})
     if entry["kind"] == "text":
@@ -150,7 +152,8 @@ def contact(table: Any, party: dict, role: str, key: str, oid: str, params: dict
         ]
         recipient = PartyRef(pid, role, "sim", row["language"])
         send(OutboundMessage(recipient, key, receipt, params), table, {"sim": SimAdapter(table)})
-    return CATALOGUE[key]["en"].format_map(params)
+    shown = dict(params, case_id=params["case_ref"]) if "case_ref" in params else params
+    return CATALOGUE[key]["en"].format_map(shown)
 
 
 def handler(event: dict, context: object) -> None:
