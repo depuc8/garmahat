@@ -5,6 +5,7 @@ from unittest.mock import Mock
 import boto3
 import pytest
 
+from garmahat.adapters.dynamo import ConditionFailed
 from garmahat.adapters.sim import build_inbound_event
 from garmahat.handlers import volunteer, wa_inbound
 from garmahat.handlers.workflow import apply
@@ -178,3 +179,113 @@ def test_web_pass_and_expiry(chat: Any, world: World) -> None:
     send("neha", messages("neha")[0]["buttons"][0]["id"])
     assert "no longer open" in messages("neha")[1]["text"]
     assert signals == ["DISPATCHING"]
+
+
+def test_outcome_list_and_taps(chat: Any, world: World) -> None:
+    cid, ids, send, messages, api, signals = chat
+    send("aman", messages("aman")[0]["buttons"][0]["id"])
+    reached = messages("aman")[1]["buttons"][0]["id"]
+    send("aman", reached)
+    [menu] = [m for m in messages("aman") if "rows" in m]
+    delivery = menu["rows"][0]["id"]
+    assert delivery == f"U|R|{cid}|1|ITEMS_GIVEN"
+    send("neha", delivery)
+    for bad in ("D.demo|" + cid + "|1", cid + "|01", cid + "|2", cid + "|१", "é|1"):
+        send("aman", f"U|{bad}|ITEMS_GIVEN")
+    send("aman", f"U|R|{cid}|1|BOGUS")
+    assert signals == ["ASSIGNED", "ON_SITE"]
+    send("aman", delivery)
+    send("aman", delivery)
+    send("aman", f"U|R|{cid}|1|NOT_FOUND")
+    assert api("aman", "activeCase") is None
+    assert signals == ["ASSIGNED", "ON_SITE", "RESOLVED"]
+    assert len(messages("riya")) == 3 and "closed" in messages("riya")[-1]["text"]
+    vol = world.volunteer_item(ids["aman"])
+    assert vol["bag"] == {"blanket": 0} and vol["activeCount"] == 0
+    assert "activeCaseId" not in vol
+    repo = world.svc.repo
+    meta = repo.read(cid)
+    assert meta["closedAt"] and meta["outcomes"] == ["ITEMS_GIVEN"]
+    assert not {"GSI1PK", "GSI1SK", "activeAssignment"} & meta.keys()
+    assert repo.read(cid, "ASSIGN#1")["outcome"]["source"] == "whatsapp"
+    [entry] = repo.query("HOLDER#VOL#" + ids["aman"], "LEDGER#")
+    assert (entry["reason"], entry["qty"], entry["balanceAfter"]) == ("DELIVERY", -1, 0)
+    assert workflow.decision(repo, {"caseId": cid, "epoch": 1})["action"] == "DONE"
+
+
+def test_web_outcome_short_bag_is_atomic(
+    chat: Any, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cid, ids, _, messages, api, signals = chat
+    [offer] = api("priya", "pendingOffers")
+    api("priya", "respondToOffer", offerId=offer["offerId"], accept=True, clientRequestId="web")
+    api("priya", "markReached", caseId=cid)
+    repo, vid = world.svc.repo, ids["priya"]
+    before = repo.read(cid)
+    commit = repo.commit
+    cancelled = []
+    holder = f"HOLDER#VOL#{vid}"
+
+    def observe(*writes: dict) -> None:
+        try:
+            commit(*writes)
+        except ConditionFailed as exc:
+            cancelled.append(exc.args[0])
+            assert repo.read(cid) == before
+            assert "completedAt" not in repo.read(cid, "ASSIGN#1")
+            assert world.volunteer_item(vid)["activeCaseId"] == cid
+            assert world.volunteer_item(vid)["bag"] == {"blanket": 1}
+            assert not list(repo.query(holder, "LEDGER#"))
+            assert not any(e["action"] == "case.resolved" for e in world.rows(cid, "EVT#"))
+            raise
+
+    monkeypatch.setattr(repo, "commit", observe)
+    items = [{"item": "blanket", "quantity": 3}, {"item": "socks", "quantity": 1}]
+    args = {"caseId": cid, "codes": ["ITEMS_GIVEN"], "itemsGiven": items, "note": "test"}
+    with pytest.raises(PermissionError):
+        api("aman", "recordOutcome", **args)
+    for _ in range(2):
+        assert api("priya", "recordOutcome", **args)["state"] == "RESOLVED"
+    assert len(cancelled) == 1
+    after = repo.read(cid)
+    assert "STOCK_MISMATCH" in after["flags"] and after["eventSeq"] == before["eventSeq"] + 1
+    row = repo.read(cid, "ASSIGN#1")
+    assert row["completedAt"] and row["outcome"]["items_given"] == items
+    assert row["outcome"]["source"] == "web" and row["outcome"]["note"] == "test"
+    assert world.volunteer_item(vid)["bag"] == {"blanket": 0}
+    assert world.volunteer_item(vid)["activeCount"] == 0
+    assert sorted((r["item"], r["qty"]) for r in repo.query(holder, "LEDGER#")) == [
+        ("blanket", -1),
+        ("socks", 0),
+    ]
+    assert signals.count("RESOLVED") == 1 and len(messages("riya")) == 3
+
+
+def test_shelter_tap_needs_details_before_closing(chat: Any, world: World) -> None:
+    cid, ids, send, messages, api, signals = chat
+    repo = world.svc.repo
+    world.put(**dict(repo.read(cid), triageVersion=1))
+    world.put(PK=f"CASE#{cid}", SK="TRIAGE#1", record={"output": {"people_count": 2}})
+    send("aman", messages("aman")[0]["buttons"][0]["id"])
+    send("aman", messages("aman")[1]["buttons"][0]["id"])
+    send("aman", f"U|R|{cid}|1|TAKEN_TO_SHELTER")
+    assert "still open" in messages("aman")[-1]["text"]
+    assert signals == ["ASSIGNED", "ON_SITE"]
+    result = api("aman", "recordOutcome", caseId=cid, codes=["TAKEN_TO_SHELTER"], shelterId="s")
+    assert result["state"] == "RESOLVED"
+    assert world.volunteer_item(ids["aman"])["bag"] == {"blanket": 1}
+    assert repo.read(cid, "ASSIGN#1")["outcome"]["shelter"] == {"shelter_id": "s", "people": 2}
+
+
+def test_missing_bag_records_zero_delivery(chat: Any, world: World) -> None:
+    cid, ids, send, messages, _, _ = chat
+    vid = ids["aman"]
+    send("aman", messages("aman")[0]["buttons"][0]["id"])
+    send("aman", messages("aman")[1]["buttons"][0]["id"])
+    vol = world.volunteer_item(vid)
+    del vol["bag"]
+    world.put(**vol)
+    send("aman", f"U|R|{cid}|1|ITEMS_GIVEN")
+    assert "STOCK_MISMATCH" in world.svc.repo.read(cid)["flags"]
+    [entry] = world.svc.repo.query(f"HOLDER#VOL#{vid}", "LEDGER#")
+    assert entry["qty"] == entry["balanceAfter"] == 0
