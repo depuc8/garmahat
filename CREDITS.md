@@ -49,8 +49,8 @@ in the same pull request that adds it.
 | datamodel-code-generator | MIT | Generate Pydantic v2 models from JSON Schema |
 | Ruff | MIT | Python linting and formatting |
 | pytest | MIT | Python test runner and fixtures |
-| boto3 | Apache-2.0 | DynamoDB Local test client |
-| botocore | Apache-2.0 | Local client configuration and endpoint errors |
+| boto3 | Apache-2.0 | AWS Lambda clients, smoke authentication and DynamoDB Local tests |
+| botocore | Apache-2.0 | SigV4 signing, presigned uploads and client errors |
 | jsonschema | MIT | Draft 2020-12 schema and example validation |
 | referencing | MIT | Offline JSON Schema reference registry |
 | rfc3339-validator | MIT | Validate date-time formats in contract examples |
