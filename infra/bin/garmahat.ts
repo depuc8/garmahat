@@ -16,7 +16,7 @@ export function createApp(region: string = process.env.CDK_DEFAULT_REGION || dev
   Tags.of(app).add("project", "garmahat");
   Tags.of(app).add("stage", dev.stage);
   const props = { env: dev.env };
-  const { resources: { dataKey, phoneHashPepper, alarmTopic } } = new FoundationStack(app, "Foundation", props);
+  const { resources: { dataKey, piiKey, phoneHashPepper, alarmTopic } } = new FoundationStack(app, "Foundation", props);
   const web = new WebStack(app, "Web", props);
   const reportOrigins = [web.origin, ...dev.simMediaOrigins];
   const whatsappNumber: unknown = app.node.tryGetContext("reportWhatsappNumber") ?? "910000000000";
@@ -24,9 +24,13 @@ export function createApp(region: string = process.env.CDK_DEFAULT_REGION || dev
     throw new Error("reportWhatsappNumber must be the business number with country code, digits only");
   }
   const { resources: data } = new DataStack(app, "Data", { ...props, dataKey, reportOrigins });
-  const { workflow } = new CoreStack(app, "Core", { ...props, table: data.coreTable, alarmTopic });
+  const { workflow } = new CoreStack(app, "Core", {
+    ...props, table: data.coreTable, alarmTopic, voice: {
+      media: data.mediaBucket, sim: data.simMediaBucket, dataKey, piiKey,
+    },
+  });
   const channels = new ChannelsStack(app, "Channels", {
-    ...props, table: data.coreTable, dataKey, phoneHashPepper, alarmTopic, workflow,
+    ...props, table: data.coreTable, dataKey, piiKey, phoneHashPepper, alarmTopic, workflow,
   });
   const inboundTopic = channels.inboundTopic;
   new ApiStack(app, "Api", {

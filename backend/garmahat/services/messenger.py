@@ -1,13 +1,21 @@
 import json
+import os
+from base64 import b64decode
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from importlib.resources import files
 from typing import Any
 
-from garmahat.adapters.channel import ChannelAdapter, OutboundMessage, Rendered
+import boto3
+
+from garmahat.adapters.channel import ChannelAdapter, OutboundMessage, PartyRef, Rendered
 from garmahat.adapters.delivery import deliver_once
-from garmahat.adapters.eum_social import whatsapp_number
+from garmahat.adapters.eum_social import EumSocialAdapter, whatsapp_number
 from garmahat.adapters.fake import FakeAdapter
+from garmahat.adapters.sim import SimAdapter
+from garmahat.contracts import EventEnvelope
+from garmahat.services.parties import language
+from garmahat.services.workflow import repository
 
 CATALOGUE = json.loads(files("garmahat.i18n").joinpath("catalogue.json").read_text())
 
@@ -71,3 +79,46 @@ def send(
     return deliver_once(
         table, f"OUTMSG#{msg.dedup_key}", lambda: adapter.send(to, rendered, msg.case_ref)
     )
+
+
+def voice_cut_notice(event: dict, context: object) -> None:
+    """Resolve the recipient inside the messenger boundary."""
+    try:
+        repo = repository()
+        cid, rid = event["caseId"], event["reportId"]
+        report = repo.read_item(f"REPORT#{rid}")
+        if report.get("caseId") != cid or not report.get("transcriptCut"):
+            return
+        actor = EventEnvelope.model_validate(report["event"]).actor.ref
+        channel = report["channel"]
+        lang = language(report.get("text", ""), report.get("noticeLanguage", "en"))
+        party = PartyRef(
+            actor, "reporter", channel, lang, datetime.fromisoformat(report["receivedAt"])
+        )
+        table = boto3.resource("dynamodb").Table(repo.table)
+        if channel == "sim":
+            adapter, number = SimAdapter(table), None
+        else:
+            adapter = EumSocialAdapter(
+                boto3.client("socialmessaging"),
+                os.environ["WHATSAPP_ORIGIN"],
+                os.environ["WHATSAPP_META_VERSION"],
+                "",
+            )
+            number = (
+                boto3.client("kms")
+                .decrypt(
+                    KeyId=os.environ["NOTICE_PII_KEY_ARN"],
+                    CiphertextBlob=b64decode(report["noticePhoneEnc"]),
+                    EncryptionContext={"purpose": "voice-cut-notice", "reporterId": actor},
+                )["Plaintext"]
+                .decode()
+            )
+        send(
+            OutboundMessage(party, "reporter.voice_cut", f"{rid}:voice_cut"),
+            table,
+            {channel: adapter},
+            number=number,
+        )
+    except Exception:  # noqa: BLE001 - never expose message or recipient in task errors
+        raise RuntimeError("Voice cut notice delivery failed") from None

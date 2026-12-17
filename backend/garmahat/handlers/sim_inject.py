@@ -1,5 +1,6 @@
 import hashlib
 import json
+import logging
 import os
 from typing import Any
 
@@ -30,7 +31,9 @@ def _payload(role: str, data: dict) -> tuple[str, dict]:
     if (
         kind in ("audio", "image")
         and data["mimeType"].startswith(kind + "/")
-        and data["mediaKey"].startswith(f"sim/{data['phoneId']}/")
+        and data["mediaKey"].startswith(
+            (f"sim-media/{data['phoneId']}/", f"sim/{data['phoneId']}/")
+        )
         and ".." not in data["mediaKey"].split("/")
     ):
         return kind, {"mediaKey": data["mediaKey"]}
@@ -49,6 +52,19 @@ def inject(data: dict, table: Any, sns: BaseClient, topic: str) -> dict:
         raise ValueError("Unknown simulated phone")
     kind, payload = _payload(phone["role"], data)
     uid = ULID()
+    if kind == "image":
+        media_key = payload["mediaKey"]
+        if media_key.startswith("sim-media/"):
+            boto3.client("s3").delete_object(Bucket=os.environ["SIM_MEDIA_BUCKET"], Key=media_key)
+        logging.getLogger(__name__).info("media.image_discarded messageId=%s", uid)
+        return {
+            "phoneId": data["phoneId"],
+            "id": str(uid),
+            "direction": "in",
+            "kind": kind,
+            "at": uid.datetime.isoformat(),
+            "payload": {},
+        }
     event = build_inbound_event(phone, data, uid=uid)
     item = sim_item(data["phoneId"], uid, "in", kind, payload)
     key = {"PK": pk, "SK": "REQUEST#" + data["clientRequestId"]}

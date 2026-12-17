@@ -11,6 +11,7 @@ export interface ChannelsInboundProps {
   readonly workflow: CoreWorkflow;
   readonly table: ddb.ITable;
   readonly dataKey: kms.IKey;
+  readonly piiKey: kms.IKey;
   readonly phoneHashPepper: secrets.ISecret;
   readonly alarmTopic: sns.ITopic;
 }
@@ -46,13 +47,15 @@ export class ChannelsInbound extends Construct {
     this.inboundTopic.addSubscription(new subscriptions.SqsSubscription(queue, { rawMessageDelivery: false }));
     const fn = gmFunction(this, "WaInbound", {
       handler: "garmahat.handlers.wa_inbound.handler", memorySize: 512, timeout: Duration.seconds(20),
-      environment: { TABLE_NAME: props.table.tableName, PEPPER_ARN: props.phoneHashPepper.secretArn },
+      environment: { TABLE_NAME: props.table.tableName, PEPPER_ARN: props.phoneHashPepper.secretArn,
+        NOTICE_PII_KEY_ARN: props.piiKey.keyArn },
     });
     fn.addEventSource(new sources.SqsEventSource(queue, {
       maxConcurrency: 2, batchSize: 5, reportBatchItemFailures: true,
     }));
     props.workflow.bindIntake(fn);
     props.phoneHashPepper.grantRead(fn);
+    props.piiKey.grant(fn, "kms:Encrypt");
     fn.addToRolePolicy(new iam.PolicyStatement({
       actions: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:ConditionCheckItem"],
       resources: [props.table.tableArn],

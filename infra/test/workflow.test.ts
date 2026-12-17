@@ -22,6 +22,25 @@ test("case machine, callback timeout, and per-function workflow permissions", ()
     "caseId.$": "$.caseId", "kind.$": "$.kind", "seen.$": "$.seen", "token.$": "$$.Task.Token",
   });
   expect(definition.States.Deadline).toEqual({ Type: "Wait", TimestampPath: "$.deadline", Next: "Decide" });
+  expect(definition.States.Action.Choices).toContainEqual({
+    Variable: "$.action", StringEquals: "TRANSCRIBE", Next: "StartTranscription",
+  });
+  expect(definition.States.TranscribeWait).toEqual({
+    Type: "Wait", Seconds: 2, Next: "GetTranscriptionJob",
+  });
+  expect(definition.States.GetTranscriptionJob).toMatchObject({
+    Resource: "arn:aws:states:::aws-sdk:transcribe:getTranscriptionJob",
+    Parameters: { "TranscriptionJobName.$": "$.voice.job" },
+    ResultSelector: { "status.$": "$.TranscriptionJob.TranscriptionJobStatus" },
+    Next: "TranscriptionStatus",
+    Catch: [{ ErrorEquals: ["States.ALL"], Next: "TranscriptUnavailable", ResultPath: null }],
+  });
+  expect(definition.States.TranscriptionStatus).toMatchObject({
+    Default: "TranscribeWait",
+    Choices: [{ Next: "CollectTranscript" }, { Condition: expect.stringContaining("$millis()"), Next: "TranscriptUnavailable" }],
+  });
+  expect(definition.States.CollectTranscript.Next).toBe("VoiceCutNotice");
+  expect(definition.States.VoiceCutNotice.Next).toBe("Decide");
   const grants = (template: Template, handler: string) => {
     const [fn] = Object.values(template.findResources("AWS::Lambda::Function", { Properties: { Handler: handler } }));
     expect(fn.Properties).not.toHaveProperty("ReservedConcurrentExecutions");
@@ -37,7 +56,7 @@ test("case machine, callback timeout, and per-function workflow permissions", ()
     expect(list.filter(g => /^(dynamodb|kms):/.test(g.action)).every(g => g.resource !== "*")).toBe(true);
   }
   expect(decide.filter(g => /^(dynamodb|states):/.test(g.action)).map(g => g.action))
-    .toEqual(["dynamodb:GetItem", "dynamodb:Query"]);
+    .toEqual(["dynamodb:GetItem", "dynamodb:Query", "dynamodb:GetItem"]);
   expect(arm.filter(g => g.action.startsWith("dynamodb:")).map(g => g.action)).toEqual(["dynamodb:UpdateItem"]);
   const callbackId = (handler: string) => core.getResourceId("AWS::Lambda::Function", {
     Properties: { Handler: "garmahat.services.workflow." + handler },
@@ -52,6 +71,22 @@ test("case machine, callback timeout, and per-function workflow permissions", ()
       },
     }]);
   }
+  const media = grants(core, "garmahat.handlers.media_processor.handler");
+  core.hasResourceProperties("AWS::Lambda::Function", {
+    Handler: "garmahat.handlers.media_processor.handler", MemorySize: 1024, Timeout: 60,
+  });
+  expect(media.filter(g => g.action.startsWith("transcribe:"))).toEqual([{
+    action: "transcribe:StartTranscriptionJob", resource: "*",
+    condition: { StringEquals: { "aws:RequestedRegion": "ap-south-1" } },
+  }]);
+  expect(JSON.stringify(media.find(g => g.action === "s3:PutObject")?.resource)).toContain("/text/transcribe/*");
+  expect(JSON.stringify(media.find(g => g.action === "s3:GetObject")?.resource)).toContain("/sim-media/*");
+  const policies = Object.values(core.findResources("AWS::IAM::Policy"))
+    .flatMap(policy => policy.Properties.PolicyDocument.Statement);
+  expect(policies.filter(s => s.Action === "transcribe:GetTranscriptionJob")).toEqual([{
+    Action: "transcribe:GetTranscriptionJob", Effect: "Allow", Resource: "*",
+    Condition: { StringEquals: { "aws:RequestedRegion": "ap-south-1" } },
+  }]);
   const worker = grants(core, "garmahat.handlers.workflow.handler");
   expect(worker.filter(g => g.action.startsWith("states:"))).toEqual([]);
   for (const [stack, handler] of [["Api", "report_api"], ["Channels", "wa_inbound"]]) {
