@@ -8,17 +8,23 @@ PIN = (25.6030, 85.1370)
 # Two elderly people, wet, on the footpath, no blanket: HIGH or CRITICAL on the stub at
 # any apparent temperature below 16 C, so the first round sends 2-3 offers (MEDIUM sends one).
 TEXT = "do buzurg log station ke bahar footpath par lete hain, baarish mein bheeg gaye, kambal nahi hai, kaanp rahe hain"
+# Spread across Patna so the map shows who is offered and who is not (straight-line ETA,
+# walking 1.25 m/s, two-wheeler 6 m/s, car 7 m/s; round 1 = 2 nearest within 4 km and 25 min):
 POSITIONS = {
-    "aman": (25.6030, 85.1371),
-    "neha": (25.6080, 85.1360),
-    "kabir": (25.5990, 85.1330),
-    "priya": (25.6031, 85.1370),
+    "priya": (25.6048, 85.1370, "WALKING"),  # 200 m on foot, ~3 min: round 1
+    "aman": (25.6030, 85.1490, "TWO_WHEELER"),  # 1.2 km by two-wheeler, ~3 min: round 1
+    "neha": (25.6080, 85.1360, "WALKING"),  # 560 m on foot, ~8 min: round 2
+    "kabir": (25.5880, 85.1250, "TWO_WHEELER"),  # 2 km by two-wheeler, ~6 min: round 2
+    "hema": (25.6225, 85.1440, "WALKING"),  # 2.3 km on foot, ~31 min: too slow, not offered
+    "giri": (25.6080, 85.1120, "WALKING"),  # 2.6 km on foot, ~34 min: not offered
+    "fiza": (25.6280, 85.1020, "CAR"),  # 4.6 km by car: outside the round-1 radius
+    "dev": (25.6440, 85.0950, "WALKING"),  # Digha, 6 km on foot: not offered
 }
 
 
 RACE_PROMPT = (
     "Round 1 offers go to the two nearest: Priya (volunteer web view) and Aman (simulated phone). "
-    "Tap Accept on both at once; Neha and Kabir are standby for round 2."
+    "Tap Accept on both at once; Neha and Kabir are standby for round 2. Hema, Giri, Fiza and Dev are on duty but too far or too slow, so they are not notified."
 )
 
 
