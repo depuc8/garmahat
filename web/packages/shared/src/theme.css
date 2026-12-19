@@ -52,7 +52,8 @@ body::after { position: fixed; }
 .gm-block-dark { --fill: var(--bg); --grain-mode: screen; --grain-opacity: .08; box-shadow: inset 0 1px 0 #ffffff10; }
 /* Ember palette: each colour is its deep shade sunk into the page background, with paper text,
    a tinted muted tone, the bright shade as accent and translucent cards inside (as the queue). */
-.gm-block-orange { --fill: color-mix(in srgb, var(--orange-deep) 66%, var(--bg)); --muted: #EBCDBD; --accent: var(--orange-bright); }
+.gm-block-orange { --fill: var(--orange); color: var(--ink); --muted: var(--ink); --accent: var(--ink); --grain-filter: contrast(.2) brightness(2.25); }
+.gm-block-orange :is(.gm-q-item, .gm-btn:not(.gm-primary)) { background: #0000001f; border-color: #0000002e; color: var(--ink); }
 .gm-block-purple { --fill: color-mix(in srgb, var(--purple-deep) 62%, var(--bg)); --muted: #D3C8F2; --accent: var(--purple-bright); }
 .gm-block-shelter { --fill: color-mix(in srgb, var(--shelter) 82%, var(--bg)); --muted: #BFD9CF; --accent: var(--shelter-bright); }
 .gm-block-green { --fill: color-mix(in srgb, var(--green-deep) 62%, var(--bg)); --muted: #C3E3D0; --accent: var(--green-bright); }
