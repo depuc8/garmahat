@@ -84,11 +84,11 @@ def test_reset_closes_cases_frees_volunteer_refills_bag_and_is_idempotent(world:
         bedsUpdatedAt="2026-12-15T00:00:00.000000Z",
     )
     world.put(PK="SIMPHONES", SK="PHONE#riya", label="Riya")
-    world.put(PK="SIMPHONES", SK="PHONE#aman", label="Aman")
+    world.put(PK="SIMPHONES", SK="PHONE#aman", label="Aman", language="hi-Latn")
     for n in range(30):
         world.put(PK="SIMPHONE#riya", SK=f"MSG#{n:03}", payload="x")
     world.put(PK="SIMPHONE#aman", SK="MSG#000", payload="x")
-    world.put(PK="SIMPHONE#aman", SK="META", role="volunteer")
+    world.put(PK="SIMPHONE#aman", SK="META", role="volunteer", language="en")
     states = FakeStates([f"{cid}-1" for cid in cases.values()] + [f"{resolved}-1", "other-1"])
 
     summary = OpsReset(repo, states, "arn:machine").run()
@@ -136,6 +136,7 @@ def test_reset_closes_cases_frees_volunteer_refills_bag_and_is_idempotent(world:
     assert rows(repo, "SIMPHONE#riya", "MSG#") == []
     assert rows(repo, "SIMPHONE#aman", "MSG#") == []
     assert world.get("SIMPHONE#aman")["role"] == "volunteer"
+    assert world.get("SIMPHONE#aman")["language"] == "hi-Latn"
 
     again = OpsReset(repo, states, "arn:machine").run()
     assert again == dict.fromkeys(summary, 0)
