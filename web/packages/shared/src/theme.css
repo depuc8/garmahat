@@ -50,24 +50,21 @@ body::after, .gm-block::after {
 }
 body::after { position: fixed; }
 .gm-block-dark { --fill: var(--bg); --grain-mode: screen; --grain-opacity: .08; box-shadow: inset 0 1px 0 #ffffff10; }
-.gm-block-orange { --fill: var(--orange); }
-.gm-block-purple { --fill: var(--purple); --muted: var(--paper); --danger: var(--paper); --accent: var(--paper); }
-.gm-block-shelter { --fill: var(--shelter); --muted: var(--paper); --danger: var(--paper); }
-.gm-block-green { --fill: var(--green); }
-.gm-block-red { --fill: color-mix(in srgb, var(--red), var(--red-deep) 45%); --muted: var(--paper); --danger: var(--paper); --accent: var(--paper); }
-/* Queue: a deep ember red so the dark case cards sit inside it. */
+/* Ember palette: each colour is its deep shade sunk into the page background, with paper text,
+   a tinted muted tone, the bright shade as accent and translucent cards inside (as the queue). */
+.gm-block-orange { --fill: color-mix(in srgb, var(--orange-deep) 66%, var(--bg)); --muted: #EBCDBD; --accent: var(--orange-bright); }
+.gm-block-purple { --fill: color-mix(in srgb, var(--purple-deep) 62%, var(--bg)); --muted: #D3C8F2; --accent: var(--purple-bright); }
+.gm-block-shelter { --fill: color-mix(in srgb, var(--shelter) 82%, var(--bg)); --muted: #BFD9CF; --accent: var(--shelter-bright); }
+.gm-block-green { --fill: color-mix(in srgb, var(--green-deep) 62%, var(--bg)); --muted: #C3E3D0; --accent: var(--green-bright); }
+.gm-block-red { --fill: color-mix(in srgb, var(--red-deep) 70%, var(--bg)); --muted: #E6C9C4; --accent: var(--red-bright); }
+.gm-block-yellow { --fill: color-mix(in srgb, #8A6A12 62%, var(--bg)); --muted: #EADFBF; --accent: var(--yellow); }
 .gm-block-queue { --fill: color-mix(in srgb, var(--red-deep) 62%, var(--bg)); --muted: #E6C9C4; --accent: var(--red-bright); }
-.gm-block-queue .gm-q-item { background: #0000002e; border-color: #ffffff1c; }
-.gm-block-queue .gm-q-item:hover { border-color: var(--red-bright); }
+.gm-block:not(.gm-block-dark) :is(.gm-q-item, .gm-btn:not(.gm-primary)) { background: #0000002e; border-color: #ffffff1c; }
+.gm-block:not(.gm-block-dark) :is(.gm-q-item, .gm-btn:not(.gm-primary)):hover { border-color: var(--accent); }
 /* Small meta text inside tight display headings keeps normal spacing. */
 h1 .gm-meta, h2 .gm-meta, h3 .gm-meta { letter-spacing: 0; margin-left: .3em; font-weight: 400; }
-/* Limit grain darkening so ink retains contrast at the bottom of the gradient. */
-.gm-block-orange, .gm-block-green, .gm-block-yellow {
-  color: var(--ink); --muted: var(--ink); --grain-filter: contrast(.2) brightness(2.25);
-}
-.gm-block-yellow { --fill: var(--yellow); }
 
-.gm-banner { position: sticky; top: 0; z-index: 20; background-color: var(--purple); color: var(--paper);
+.gm-banner { position: sticky; top: 0; z-index: 20; background-color: color-mix(in srgb, var(--purple-deep) 62%, var(--bg)); border-bottom: 1px solid #ffffff14; color: var(--paper);
   padding: 14px 20px; font-size: 14px; text-align: center; }
 .gm-page { padding: 16px; }
 .gm-toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
