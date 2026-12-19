@@ -58,6 +58,26 @@ def test_agent(n: int, confidence: float, accepted: bool) -> None:
     assert parse_beds("unclear", 5, 1, client) is None
 
 
+@pytest.mark.parametrize(
+    ("text", "n"),
+    [
+        # Transcribe hi-IN output for a team-recorded caretaker note with an intro (19 Dec stage).
+        ("हांजी दानापुर शेल्टर से बोल रहा हूँ आज 7 बिट काली है ।", 7),
+        ("Haan ji, aaj saat bed khaali hain bhaiya", 7),
+        ("", None),
+        ("aaj 7 nahi 5", None),
+        ("2 ghante mein 4", None),
+        ("दो दिन से खाली", None),
+        ("3 ya 4", None),
+        ("7.5", None),
+        ("कल 6 थे", None),
+    ],
+)
+def test_stub_one_number(text: str, n: int | None) -> None:
+    out = StubLlmClient().extract("bed_parser", "", {"text": text}, Estimate, 1).output
+    assert out.free_beds == n and out.confidence == (0 if n is None else 0.75)
+
+
 def test_stub_and_offline_gate() -> None:
     assert StubLlmClient().extract("bed_parser", "", {}, Estimate, 1).output.free_beds is None
     assert evaluate()

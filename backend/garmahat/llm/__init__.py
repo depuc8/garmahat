@@ -4,6 +4,8 @@ import asyncio
 import json
 import logging
 import os
+import re
+import unicodedata
 from dataclasses import dataclass
 from time import monotonic
 from typing import Literal, Protocol
@@ -30,13 +32,40 @@ class LlmClient(Protocol):
     ) -> LlmResult: ...
 
 
+# Words that make a lone number unsafe to read as tonight's free beds (time, negation, choice).
+UNSAFE = re.compile(
+    r"nahi|नहीं|नही|\bnot?\b|\bor\b|\bya\b|या|aur|और|out of|din|दिन|ghant|घंट|minute|मिनट|"
+    r"baje|बजे|hour|day|week|hafte|हफ्त|kal\b|कल|aadh|आधा|full|bhar|भर|[-+.,/]\s*[0-9०-९]"
+)
+
+
+def stub_bed_count(text: str) -> int | None:
+    """Stand-in for the bed agent: accept a reply only when it holds exactly one number."""
+    from garmahat.domain.bed_parser import WORDS
+
+    folded = unicodedata.normalize("NFC", text.casefold())
+    if UNSAFE.search(folded):
+        return None
+    numbers = [
+        int(w) if w.isdecimal() else WORDS[w]
+        for w in re.findall(r"[\w\u0900-\u097f]+", folded)
+        if w.isdecimal() or w in WORDS
+    ]
+    return numbers[0] if len(numbers) == 1 else None
+
+
 class StubLlmClient:
     def extract(
         self, task: str, system: str, content: dict, output_model: type[BaseModel], timeout_s: float
     ) -> LlmResult:
         if task == "bed_parser":
+            n = stub_bed_count(str(content.get("text", "")))
             out = output_model.model_validate(
-                {"free_beds": None, "confidence": 0, "interpretation": "AI: stub"}
+                {
+                    "free_beds": n,
+                    "confidence": 0 if n is None else 0.75,
+                    "interpretation": "AI: stub" + ("" if n is None else " (one number in reply)"),
+                }
             )
         elif task == "triage":
             out = output_model.model_validate(stub_triage(**content))
