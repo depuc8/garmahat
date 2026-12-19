@@ -123,7 +123,7 @@ export function SheltersPanel({ shelters }: { shelters: Shelter[] }) {
 
 function VolunteersPanel({ volunteers }: { volunteers: Volunteer[] }) {
   return (
-    <section className="gm-panel gm-block gm-block-purple" aria-labelledby="vols-h">
+    <section className="gm-panel gm-vols gm-block gm-block-purple" aria-labelledby="vols-h">
       <h2 id="vols-h">Volunteers</h2>
       <ul className="gm-list">
         {volunteers.map((v) => (
@@ -222,7 +222,7 @@ export function OperationsPage() {
             <i className="gm-swatch" style={{ background: OFFER_LINE_COLOR.LOST_RACE }} />lost or passed · faded: not notified</>}
         </p>
       </section>
-      <aside className="gm-side">
+      <aside className="gm-side gm-side-mid">
         <p className="gm-sr" role="status">{announce}</p>
         {polling && <p className="gm-meta" role="status">Live updates paused: refreshing every 10 s</p>}
         {shownError && <p className="gm-error" role="alert">{shownError}</p>}
@@ -241,9 +241,12 @@ export function OperationsPage() {
           </ol>
         </section>
         {data && <VolunteersPanel volunteers={data.volunteers} />}
-        {data && <SheltersPanel shelters={data.shelters} />}
       </aside>
-      {selected ? <DetailPanel detail={detail} modelId={status?.modelId} /> : data && <Overview snapshot={data} />}
+      {/* Two panels per column: queue + volunteers in the middle, overview (or the case) + shelters on the right. */}
+      <div className="gm-side gm-side-right">
+        {selected ? <DetailPanel detail={detail} modelId={status?.modelId} /> : data && <Overview snapshot={data} />}
+        {data && <SheltersPanel shelters={data.shelters} />}
+      </div>
     </main>
   );
 }
