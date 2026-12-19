@@ -1,5 +1,5 @@
 import { Brand } from "./Brand";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useOutletContext } from "react-router-dom";
 import { AUTH_ERROR_TEXT, isAuthError, statusChips, timersLabel, type SystemStatus } from "@garmahat/shared";
 import { useAlerts, useSound, useSystemStatus } from "../hooks";
@@ -55,6 +55,8 @@ export function Layout({ session }: { session?: StaffSession }) {
   const reportAuthError = useCallback((on: boolean) => setPageAuth((n) => Math.max(0, n + (on ? 1 : -1))), []);
   const statusAuth = status.error !== null && isAuthError(status.error);
   const ctx: LayoutContext = { status: status.data, soundOn, reportAuthError };
+  const menu = useRef<HTMLDetailsElement>(null);
+  const closeMenu = useCallback(() => menu.current?.removeAttribute("open"), []);
   return (
     <div className="gm-shell">
       {(statusAuth || pageAuth > 0) && <AuthErrorBanner />}
@@ -62,11 +64,11 @@ export function Layout({ session }: { session?: StaffSession }) {
       <header className="gm-header">
         <Brand />
         <nav aria-label="Main">
-          <details className="gm-menu" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) e.currentTarget.removeAttribute("open"); }}>
+          <details className="gm-menu" ref={menu}>
             <summary>Operations <span aria-hidden="true">▾</span></summary>
             <div className="gm-menu-pop">
-              <NavLink to="/" end>Operations</NavLink>
-              <a href="/sim" target="_blank" rel="noopener">Phone simulator ↗</a>
+              <NavLink to="/" end onClick={closeMenu}>Operations</NavLink>
+              <a href="/sim" target="_blank" rel="noopener" onClick={closeMenu}>Phone simulator ↗</a>
               <StatusChips status={status.data} />
             </div>
           </details>
