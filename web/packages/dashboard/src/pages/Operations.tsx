@@ -121,7 +121,7 @@ export function SheltersPanel({ shelters }: { shelters: Shelter[] }) {
 
 function VolunteersPanel({ volunteers }: { volunteers: Volunteer[] }) {
   return (
-    <section className="gm-panel" aria-labelledby="vols-h">
+    <section className="gm-panel gm-block gm-block-purple" aria-labelledby="vols-h">
       <h2 id="vols-h">Volunteers</h2>
       <ul className="gm-list">
         {volunteers.map((v) => (
@@ -182,7 +182,7 @@ export function OperationsPage() {
         {polling && <p className="gm-meta" role="status">Live updates paused: refreshing every 10 s</p>}
         {shownError && <p className="gm-error" role="alert">{shownError}</p>}
         {!data && !error && <p className="gm-meta">Loading…</p>}
-        <section className="gm-panel" aria-labelledby="queue-h">
+        <section className="gm-panel gm-block gm-block-red" aria-labelledby="queue-h">
           <h2 id="queue-h">Queue <span className="gm-meta">({queue.length} open)</span></h2>
           {data && queue.length === 0 && <p className="gm-empty">No open cases.</p>}
           <ol className="gm-list">
