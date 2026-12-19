@@ -67,6 +67,19 @@ try {
   const shortRefs = (body.match(/GM-\d{4}/g) ?? []).length;
   await page.screenshot({ path: `${shots}/ui-dashboard.png`, fullPage: true });
   const errAlerts = await page.locator(".gm-error[role=alert]").count();
+  // Globe view: zoom the operations map out and capture the night globe.
+  const canvas = page.locator(".maplibregl-canvas").first();
+  if (await canvas.count()) {
+    const box = await canvas.boundingBox();
+    if (box) {
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      for (let i = 0; i < Number(process.env.GLOBE_WHEELS ?? 24); i++) { await page.mouse.wheel(0, 500); await page.waitForTimeout(60); }
+      await page.waitForTimeout(5000);
+      await page.screenshot({ path: `${shots}/ui-globe.png`, fullPage: true });
+    }
+  }
+  await page.reload();
+  await page.getByText(/GM-\d{4}|Not Authorized/).first().waitFor({ timeout: 20000 }).catch(() => {});
   console.log(`dashboard: case refs ${shortRefs} · "Not Authorized" ${notAuth} · "Sample data" ${sample} · error alerts ${errAlerts}`);
   // Case detail (offers panel + trace panel), when a case is listed.
   const caseLink = page.locator("a", { hasText: /GM-\d{4}/ }).first();

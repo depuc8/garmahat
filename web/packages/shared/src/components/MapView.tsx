@@ -104,6 +104,8 @@ export function MapView({ marker, pins, onPick, height = 120, label = "Map" }: M
           center: [start.lng, start.lat],
           zoom: pannable ? 11 : 13,
           maxBounds: interactive && !manyPins ? PATNA_BOUNDS : undefined,
+          // Keep the zoomed-out globe large enough to read the night side.
+          minZoom: manyPins ? 1.6 : undefined,
           interactive: pannable,
           // Map data attribution is required by Amazon Location's data providers.
           attributionControl: { compact: true },
