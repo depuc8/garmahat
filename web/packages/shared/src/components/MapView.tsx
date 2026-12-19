@@ -176,6 +176,8 @@ export function MapView({ marker, pins, lines, onPick, height = 120, label = "Ma
             node.type = "button";
             node.className = `gm-pin gm-pin-${p.kind}${p.selected ? " gm-pin-selected" : ""}${p.dim ? " gm-pin-dim" : ""}`;
             node.style.background = p.color;
+            // Cases on top of volunteers on top of shelters: a case at a shelter must stay clickable.
+            node.style.zIndex = p.kind === "case" ? "3" : p.kind === "volunteer" ? "2" : "1";
             if (p.ring) node.style.boxShadow = `0 0 0 3px ${p.ring}, 0 0 12px 2px ${p.ring}`;
             node.setAttribute("aria-label", p.details?.length ? `${p.label}. ${p.details.join(". ")}` : p.label);
             node.addEventListener("click", (ev) => { ev.stopPropagation(); p.onSelect?.(p.id); });
