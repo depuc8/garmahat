@@ -81,6 +81,34 @@ test("simulator API and stream have scoped permissions and expected configuratio
   expect(publisherKmsStatements).toEqual([
     { Action: "kms:Decrypt", Effect: "Allow", Resource: dataKeyArn },
   ]);
+  template.hasResourceProperties("AWS::AppSync::Resolver", {
+    TypeName: "Case", FieldName: "trace", DataSourceName: "CaseTraceSource", Runtime: { Name: "APPSYNC_JS" },
+    Code: Match.stringLikeRegexp("util\\.unauthorized"),
+  });
+  const trace = template.getResourceId("AWS::Lambda::Function", {
+    Properties: { Handler: "garmahat.handlers.case_trace.handler" },
+  });
+  const traceFn = functions[trace].Properties;
+  const tracePolicies = template.findResources("AWS::IAM::Policy", {
+    Properties: { Roles: [{ Ref: traceFn.Role["Fn::GetAtt"][0] }] },
+  });
+  const traceStatements = Object.values(tracePolicies).flatMap(p => p.Properties.PolicyDocument.Statement);
+  const traceDynamo = traceStatements.filter(s =>
+    [s.Action].flat().some((action: string) => action.startsWith("dynamodb:")));
+  expect(traceDynamo).toEqual([{
+    Action: ["dynamodb:GetItem", "dynamodb:Query"],
+    Condition: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["CASE#*"] } },
+    Effect: "Allow",
+    Resource: expect.objectContaining({ "Fn::ImportValue": expect.any(String) }),
+  }]);
+  const traceS3 = traceStatements.filter(s =>
+    [s.Action].flat().some((action: string) => action.startsWith("s3:")));
+  expect(traceS3).toHaveLength(1);
+  expect(traceS3[0].Action).toBe("s3:GetObject");
+  expect(JSON.stringify(traceS3[0].Resource)).toContain("/text/transcribe/*");
+  const logGroups = JSON.stringify(traceFn.Environment.Variables.CASE_LOG_GROUPS);
+  expect(logGroups).toContain("WorkerLogs");
+  expect(logGroups).toContain("VolunteerOffersLogs");
   for (const fn of Object.values(functions)) {
     expect(fn.Properties).not.toHaveProperty("ReservedConcurrentExecutions");
   }

@@ -7,6 +7,7 @@ import {
 import { Construct } from "constructs";
 import { createStaffPool } from "../constructs/api-auth";
 import { ReportApi, ReportApiProps } from "../constructs/api-report";
+import { CaseTraceResolver } from "../constructs/api-trace";
 import { attachSimulatorResolvers } from "../constructs/api-resolvers";
 import { DashboardStatus, attachDashboardResolvers, statusEnvironment } from "../constructs/dash-resolvers";
 import { gmFunction } from "../constructs/core-function";
@@ -119,6 +120,7 @@ export class ApiStack extends Stack {
       workflow: props.report.workflow,
       issueLink: api.addLambdaDataSource("IssueLink", volunteers.issueLinkFunction),
     });
+    new CaseTraceResolver(this, api, props.table, props.dataKey, props.report.workflow, props.report.mediaBucket);
     const publisher = gmFunction(this, "RealtimePublisher", {
       handler: "garmahat.handlers.rt_publisher.handler",
       environment: { APPSYNC_URL: api.graphqlUrl },

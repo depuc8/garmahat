@@ -20,10 +20,10 @@ test("every dashboard Query field has a Lambda-free pipeline resolver on the cor
   for (const field of ["publishCaseChange", "publishEntityChange", "publishAlert"]) {
     expect(resolvers.filter((r) => r.TypeName === "Mutation" && r.FieldName === field)).toHaveLength(1);
   }
-  // Explicitly allow only the simulator and volunteer Lambda sources.
+  // Explicitly allow only the simulator, volunteer, and case trace Lambda sources.
   const sources = t.findResources("AWS::AppSync::DataSource", { Properties: { Type: "AWS_LAMBDA" } });
   expect(Object.values(sources).map(s => s.Properties.Name).sort()).toEqual([
-    "Inject", "IssueLink", "Upload", "VolunteerOffersSource",
+    "CaseTraceSource", "Inject", "IssueLink", "Upload", "VolunteerOffersSource",
   ]);
 });
 
