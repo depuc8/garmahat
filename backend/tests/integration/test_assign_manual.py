@@ -9,7 +9,7 @@ from unittest.mock import Mock
 import pytest
 
 from garmahat.handlers import volunteer
-from garmahat.services import messenger
+from garmahat.services import intake, messenger
 from garmahat.services.case import stamp
 from garmahat.services.conversations import Conversations, minutes
 from garmahat.services.offers import AssignmentError, ClaimOutcome
@@ -159,9 +159,17 @@ def test_race1_manual_vs_volunteer(world: World) -> None:
             assert vol["activeCount"] == vol.get("tonightCount", 0) == int(vid == winner)
 
 
-def test_sweep_finishes_during_accept(world: World) -> None:
+@pytest.mark.parametrize(
+    ("ttl", "expected"),
+    [
+        (600, ClaimOutcome.LOST_RACE),
+        (0, ClaimOutcome.OFFER_EXPIRED),
+        (-1, ClaimOutcome.OFFER_EXPIRED),
+    ],
+)
+def test_sweep_finishes_during_accept(world: World, ttl: int, expected: ClaimOutcome) -> None:
     cid, chosen, tapping = world.case(), world.volunteer(), world.volunteer()
-    oid = world.offer(cid, tapping)
+    oid = world.offer(cid, tapping, ttl=ttl)
 
     def win_before_write(point: str, offer_id: str) -> None:
         assert (point, offer_id) == ("claim.read", oid)
@@ -171,7 +179,7 @@ def test_sweep_finishes_during_accept(world: World) -> None:
 
     world.svc.hook = win_before_write
     tap = world.svc.claim(oid, tapping, "tap", VOLUNTEER)
-    assert tap.outcome == ClaimOutcome.LOST_RACE and not tap.notify
+    assert tap.outcome == expected and not tap.notify
     assert world.state(oid) == "WITHDRAWN"
     assert world.svc.claim(oid, tapping, "later", VOLUNTEER).outcome == ClaimOutcome.OFFER_WITHDRAWN
 
@@ -189,3 +197,42 @@ def test_duty_changes_between_read_and_write(world: World) -> None:
         world.svc.assign_manual(cid, vid, "nearby", "actor", "dashboard")
     assert list(world.svc.repo.query(f"CASE#{cid}", "")) == [before]
     assert world.volunteer_item(vid)["activeCount"] == 0
+
+
+def test_replay_after_release_cannot_claim_new_epoch(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cid, vid = world.case(), world.volunteer()
+    call = partial(world.svc.assign_manual, cid, vid, "nearby", "actor", "request")
+    assert call().outcome == ClaimOutcome.WON
+    monkeypatch.setattr(intake, "start_epoch", Mock())
+    Conversations(world.svc.repo, Mock()).assignment(vid, cid, "RELEASE", epoch=1)
+    released = world.svc.repo.read(cid)
+    assert released["dispatchEpoch"] == 2 and "activeAssignment" not in released
+    with pytest.raises(AssignmentError, match="Case already assigned"):
+        call()
+    assert world.svc.repo.read(cid) == released
+    assert world.volunteer_item(vid)["activeCount"] == 0
+    assert not world.rows(cid, "OFFER#2#") and not world.rows(cid, "ASSIGN#2")
+
+
+def test_manual_winners_automatic_tap_is_silent(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cid, vid = world.case(), world.volunteer()
+    oid = world.offer(cid, vid)
+    service = Conversations(world.svc.repo, Mock())
+    contact = Mock()
+    monkeypatch.setattr(messenger, "contact", contact)
+    replies = []
+
+    def tap_before_withdrawal(point: str, offer_id: str) -> None:
+        if point == "withdraw.read" and offer_id == oid:
+            replies.append(service.respond(vid, oid, True, "tap"))
+
+    world.svc.hook = tap_before_withdrawal
+    assert (
+        world.svc.assign_manual(cid, vid, "nearby", "actor", "request").outcome == ClaimOutcome.WON
+    )
+    assert [reply["outcome"] for reply in replies] == ["ALREADY_WON"]
+    contact.assert_not_called()

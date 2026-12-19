@@ -186,6 +186,13 @@ class Conversations:
             meta = self.repo.read(cid)
             assignment = self.repo.read(cid, f"ASSIGN#{epoch}")
             if (
+                outcome == ClaimOutcome.ALREADY_WON
+                and assignment.get("volunteerId") == vid
+                and assignment.get("offerId") != oid
+            ):
+                # The winning offer owns delivery, even if an automatic tap beats its sweep.
+                return {"outcome": outcome.value, "message": ""}
+            if (
                 meta.get("activeAssignment") == epoch
                 and meta.get("assignedVolunteerId") == vid
                 and meta["state"] == "ASSIGNED"

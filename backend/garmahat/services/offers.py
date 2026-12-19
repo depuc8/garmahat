@@ -229,11 +229,13 @@ class OfferService:
         epoch = case["dispatchEpoch"]
         oid = f"{case_id}.{epoch}.0.{volunteer_id}"
         actor = Actor(type="coordinator", id=coordinator_id)
-        if "activeAssignment" in case or case["state"] in ("ASSIGNED", "ON_SITE"):
-            # Only a redelivery of this invocation may finish interrupted fan-out.
-            saved = self._get(*offer_key(oid))
+        # A release advances the epoch, but the original request still belongs to the
+        # old offer. Look across all rounds and epochs before creating a new one.
+        for saved in self.repo.query(case["PK"], "OFFER#"):
             if saved.get("idempotencyKey") == request and saved.get("actorId") == coordinator_id:
+                self._check_manual_replay(saved, oid)
                 return self.claim(oid, volunteer_id, request, actor)
+        if "activeAssignment" in case or case["state"] in ("ASSIGNED", "ON_SITE"):
             raise AssignmentError("Case already assigned")
         if case["state"] not in ("DISPATCHING", "ESCALATED"):
             raise AssignmentError("Case not open for assignment")
@@ -254,6 +256,21 @@ class OfferService:
             actor,
             manual=_Manual(case, offer, reason.strip()[:200].rstrip()),
         )
+
+    def _check_manual_replay(self, saved: dict, oid: str) -> None:
+        cid, epoch, _, vid = parse_offer_id(oid)
+        case = self.repo.read(cid)
+        if (
+            saved.get("state") != "ACCEPTED"
+            or saved.get("offerId") != oid
+            or saved.get("dispatchEpoch") != epoch
+            or case.get("dispatchEpoch") != epoch
+            or case.get("activeAssignment") != epoch
+            or case.get("assignedVolunteerId") != vid
+            or case.get("state") != "ASSIGNED"
+            or self.repo.read(cid, f"ASSIGN#{epoch}").get("offerId") != oid
+        ):
+            raise AssignmentError("Case already assigned") from None
 
     def claim(
         self,
@@ -344,6 +361,8 @@ class OfferService:
             # The same offer and key already committed with another timestamp: a duplicate tap.
             done = self._get(pk, offer_sk)
             if done.get("state") == "ACCEPTED":
+                if manual:
+                    self._check_manual_replay(done, offer_id)
                 return self._already_won(base, done.get("respondedAt"))
             return None
         _log("claim.won", offerId=offer_id, caseId=case_id, volunteerId=volunteer_id, epoch=epoch)
@@ -357,6 +376,7 @@ class OfferService:
         if reasons.codes[0] == "ConditionalCheckFailed":
             old = reasons.items[0]
             if old.get("idempotencyKey") == key and old.get("actorId") == actor.id:
+                self._check_manual_replay(old, base["offer_id"])
                 return self._already_won(base, old["respondedAt"])
             raise AssignmentError("Case already assigned") from None
         if reasons.codes[1] == "ConditionalCheckFailed":
@@ -591,6 +611,8 @@ class OfferService:
                 and reasons.items[1].get("activeAssignment") == epoch
                 and reasons.items[1].get("assignedVolunteerId") != volunteer_id
             )
+            if swept and old["expiresAt"] <= stamp(now):
+                return ClaimResult(ClaimOutcome.OFFER_EXPIRED, **base, notify=notify)
             if state == "LOST_RACE" or swept:
                 winner = self._get(f"CASE#{case_id}").get("assignedVolunteerId")
                 name = self._first_name(winner)
