@@ -189,7 +189,7 @@ a { color: var(--accent); }
 .gm-maplegend h3 { margin: 8px 0 4px; font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #8A8983; }
 .gm-maplegend ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
 .gm-maplegend li { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
-.gm-maplegend li:has(.gm-key-volunteer), .gm-maplegend li.gm-key-note { grid-column: 1 / -1; }
+.gm-maplegend li:has(.gm-key-volunteer), .gm-maplegend li:has(.gm-key-line), .gm-maplegend li.gm-key-note { grid-column: 1 / -1; }
 .gm-key { flex: none; display: inline-block; border: 1.5px solid var(--ink); }
 .gm-key-case { width: 11px; height: 11px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
 .gm-key-volunteer { width: 9px; height: 9px; border-radius: 50%; border-color: var(--paper); }
