@@ -44,7 +44,7 @@ for tens, name in enumerate(
         WORDS[f"{name} {word}"] = tens * 10 + unit
 
 # Match the entire reply so a duration, negation or second candidate can't be ignored.
-PREFIX = r"(?:hello )?(?:tonight |we are |aaj raat |ab |आज रात |हमारे यहाँ |सब बिस्तर )*"
+PREFIX = r"(?:hello )?(?:tonight |we are |aaj raat |aaj |abhi |ab |आज रात |आज |अभी |हमारे यहाँ |सब बिस्तर )*"
 SUFFIX = r"(?: hai| hain| है| हैं)?(?: tonight| for tonight)?"
 FULL = re.compile(
     PREFIX + r"(?:full|bhar gaya|jagah nahi|koi bed nahi|भर गया|भर गए|जगह नहीं|"

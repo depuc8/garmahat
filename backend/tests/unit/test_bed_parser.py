@@ -11,6 +11,9 @@ from garmahat.llm import StubLlmClient
     ("text", "n"),
     [
         ("३२", 32),
+        ("आज 7 बेड खाली हैं ।", 7),  # Transcribe hi-IN output for VN-21 on the stage
+        ("अभी तीन बिस्तर खाली हैं।", 3),
+        ("abhi 4 bed khaali hain", 4),
         ("चौंतीस बिस्तर खाली हैं।", 34),
         ("अड़तालीस", 48),
         ("pachaas", 50),
