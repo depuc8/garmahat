@@ -4,6 +4,7 @@ import { useInlineError, type LayoutContext } from "../components/Layout";
 import { MapView, URGENCY_COLOR, isStubModel, maskTranscript, type Case, type CaseLocation, type ReportSummary } from "@garmahat/shared";
 import { CITY, MODE, dashClient } from "../client";
 import { OffersPanel } from "../components/OffersPanel";
+import { AssignPanel } from "../components/AssignPanel";
 import { TracePanel } from "../components/TracePanel";
 import { StateBadge, UrgencyBadge, fmtTime } from "../components/Badges";
 
@@ -15,15 +16,27 @@ export function useCase(id: string | undefined) {
   const [state, setState] = useState<{ data: Case | null; error: string | null; loading: boolean }>({ data: null, error: null, loading: true });
   const [connected, setConnected] = useState(true);
   const loadRef = useRef<() => void>(() => {});
+  const applyCaseRef = useRef<(c: Case) => void>(() => {});
 
   useEffect(() => {
     if (!id) return;
     let live = true;
-    const load = () => dashClient.caseById(id).then(
-      (data) => live && setState({ data, error: null, loading: false }),
-      // A failed refetch keeps what is on screen.
-      (e: unknown) => live && setState((s) => ({ data: s.data, error: String(e), loading: false })),
-    );
+    let revision = 0;
+    const load = () => {
+      const request = revision;
+      return dashClient.caseById(id).then(
+        (data) => live && request === revision && setState({ data, error: null, loading: false }),
+        // A failed refetch keeps what is on screen.
+        (e: unknown) => live && request === revision && setState((s) => ({ data: s.data, error: String(e), loading: false })),
+      );
+    };
+    const applyCase = (data: Case) => {
+      if (!live || data.id !== id) return;
+      // A read started before the mutation returned could contain the old state.
+      revision++;
+      setState({ data, error: null, loading: false });
+    };
+    applyCaseRef.current = applyCase;
     loadRef.current = () => void load();
     void load();
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -33,7 +46,11 @@ export function useCase(id: string | undefined) {
       timer = setTimeout(() => void load(), CASE_DEBOUNCE_MS);
     });
     const offConn = dashClient.onConnection(setConnected);
-    return () => { live = false; clearTimeout(timer); off(); offConn(); loadRef.current = () => {}; };
+    return () => {
+      live = false; clearTimeout(timer); off(); offConn();
+      loadRef.current = () => {};
+      applyCaseRef.current = () => {};
+    };
   }, [id]);
 
   useEffect(() => {
@@ -44,12 +61,15 @@ export function useCase(id: string | undefined) {
 
   // Navigating to another case must not show the previous one.
   const stale = state.data !== null && state.data.id !== id;
-  return { data: stale ? null : state.data, error: state.error, loading: state.loading || stale, polling: !connected };
+  return {
+    data: stale ? null : state.data, error: state.error, loading: state.loading || stale, polling: !connected,
+    applyCase: (c: Case) => applyCaseRef.current(c),
+  };
 }
 
 export function CaseDetailPage() {
   const { id } = useParams();
-  const { data: c, error, loading, polling } = useCase(id);
+  const { data: c, error, loading, polling, applyCase } = useCase(id);
   const { status } = useOutletContext<LayoutContext>();
   const shown = useInlineError(error);
   return (
@@ -59,7 +79,7 @@ export function CaseDetailPage() {
       {shown && <p className="gm-error" role="alert">{shown}</p>}
       {loading && !error && <p className="gm-meta">Loading case…</p>}
       {!loading && !error && !c && <p className="gm-error" role="alert">Case “{id}” not found.</p>}
-      {c && <CaseBody c={c} modelId={status?.modelId} />}
+      {c && <CaseBody c={c} modelId={status?.modelId} onAssigned={applyCase} />}
     </main>
   );
 }
@@ -76,7 +96,12 @@ export function reportText(r: ReportSummary, loc: CaseLocation | null): string {
   return "(no text)";
 }
 
-export function CaseBody({ c, modelId, compact = false }: { c: Case; modelId?: string | null; compact?: boolean }) {
+export function CaseBody({ c, modelId, compact = false, onAssigned }: {
+  c: Case;
+  modelId?: string | null;
+  compact?: boolean;
+  onAssigned?: (updated: Case) => void;
+}) {
   const point = c.location?.point;
   return (
     <>
@@ -108,6 +133,9 @@ export function CaseBody({ c, modelId, compact = false }: { c: Case; modelId?: s
             </blockquote>
           ))}
         </section>
+
+        {onAssigned && (c.state === "DISPATCHING" || c.state === "ESCALATED") &&
+          <AssignPanel key={c.id} caseId={c.id} cityId={c.cityId} onAssigned={onAssigned} />}
 
         <OffersPanel offers={c.offers} />
 

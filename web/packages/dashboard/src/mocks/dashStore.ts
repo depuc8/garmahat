@@ -1,4 +1,4 @@
-import type { Alert, Case, CaseChange, CaseState, DashboardSubscribe, Mode } from "@garmahat/shared";
+import type { Alert, Case, CaseChange, CaseState, DashboardSubscribe, Mode, Volunteer } from "@garmahat/shared";
 import { CITY_ID, SEED_CASES, VOLUNTEERS, summarize } from "./dashData";
 
 const clone = <T,>(v: T): T => structuredClone(v);
@@ -21,6 +21,14 @@ export const getCase = (id: string): Case | undefined => cases.get(id);
 export const findCase = (id?: string | null, shortRef?: string | null): Case | undefined =>
   id ? cases.get(id) : allCases().find((c) => c.shortRef === shortRef);
 export const isOpen = (c: Case): boolean => !["RESOLVED", "MERGED", "CANCELLED"].includes(c.state);
+
+export function allVolunteers(): Volunteer[] {
+  const activeCases = allCases().filter(isOpen);
+  return VOLUNTEERS.map((v) => {
+    const activeCase = activeCases.find((c) => c.assignment?.volunteerId === v.id && !c.assignment.releasedAt);
+    return activeCase ? { ...v, status: "BUSY", activeCaseId: activeCase.id } : v;
+  });
+}
 
 export const dashSubscribe: DashboardSubscribe = {
   caseChanges(_cityId, _mode: Mode, cb) {

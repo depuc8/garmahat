@@ -77,6 +77,7 @@ try {
     const detail = (await page.locator("body").innerText()).replace(/\s+/g, " ");
     await page.screenshot({ path: `${shots}/ui-case.png`, fullPage: true });
     console.log(`case detail: race caption ${/Race: /.test(detail)} · trace panel ${/Case trace/.test(detail)} · "Not Authorized" ${(detail.match(/Not Authorized/gi) ?? []).length}`);
+    console.log(`case detail: "Assign manually" heading ${await page.getByRole("heading", { name: "Assign manually", exact: true }).count().then(Boolean).catch(() => false)}`);
     await page.goto(`${url}/`);
     await page.getByText(/GM-\d{4}/).first().waitFor({ timeout: 20000 }).catch(() => {});
   }

@@ -2,8 +2,8 @@ import { http, HttpResponse } from "msw";
 import { graphql } from "msw/graphql";
 import { mediaInfo, type Case, type SimMessage, type SimSendInput } from "@garmahat/shared";
 import { SIM_PHONES } from "./data";
-import { SHELTERS, SYSTEM_STATUS, VOLUNTEERS, summarize } from "./dashData";
-import { allCases, findCase, isOpen, transition } from "./dashStore";
+import { CITY_ID, SHELTERS, SYSTEM_STATUS, summarize } from "./dashData";
+import { allCases, allVolunteers, findCase, isOpen, transition } from "./dashStore";
 import { append, nextId, publish, thread } from "./store";
 
 export const REPLY_DELAY_MS = 800;
@@ -80,7 +80,7 @@ function dashHandlers(gql: GqlLink) {
   gql.query("MapSnapshot", () => HttpResponse.json({
     data: {
       mapSnapshot: {
-        cases: allCases().filter(isOpen).map(summarize), volunteers: VOLUNTEERS, shelters: SHELTERS,
+        cases: allCases().filter(isOpen).map(summarize), volunteers: allVolunteers(), shelters: SHELTERS,
         collectionPoints: [], hotspots: [], surge: { active: false, since: null, trigger: null, forecastMinC: null },
       },
     },
@@ -90,8 +90,9 @@ function dashHandlers(gql: GqlLink) {
     return HttpResponse.json({ data: { case: findCase(id, shortRef) ?? null } });
   }),
   gql.query("Volunteers", ({ variables }) => {
-    const { onDutyOnly } = variables as { onDutyOnly?: boolean };
-    return HttpResponse.json({ data: { volunteers: VOLUNTEERS.filter((v) => !onDutyOnly || v.onDuty) } });
+    const { cityId, onDutyOnly } = variables as { cityId: string; onDutyOnly?: boolean };
+    const volunteers = cityId === CITY_ID ? allVolunteers().filter((v) => !onDutyOnly || v.onDuty) : [];
+    return HttpResponse.json({ data: { volunteers } });
   }),
   gql.mutation("IssueVolunteerLink", ({ variables }) => {
     const { volunteerId } = variables as { volunteerId: string };
@@ -101,9 +102,18 @@ function dashHandlers(gql: GqlLink) {
   }),
   gql.mutation("AssignCase", ({ variables }) => {
     const { caseId, volunteerId, reason } = variables as { caseId: string; volunteerId: string; reason: string };
-    const v = VOLUNTEERS.find((x) => x.id === volunteerId);
-    transition(caseId, "ASSIGNED", v?.name ?? "coordinator", reason);
-    return HttpResponse.json({ data: { assignCase: findCase(caseId) ?? null } });
+    const c = findCase(caseId);
+    if (!c) return HttpResponse.json({ errors: [{ message: "Not found" }] });
+    if (c.assignment) return HttpResponse.json({ errors: [{ message: "Case already assigned" }] });
+    if (c.state !== "DISPATCHING" && c.state !== "ESCALATED") {
+      return HttpResponse.json({ errors: [{ message: "Case not open for assignment" }] });
+    }
+    const v = allVolunteers().find((x) => x.id === volunteerId);
+    if (!v?.onDuty || v.status === "BUSY" || v.status === "OFF_DUTY") {
+      return HttpResponse.json({ errors: [{ message: "Volunteer not available" }] });
+    }
+    transition(caseId, "ASSIGNED", v.name, reason);
+    return HttpResponse.json({ data: { assignCase: c } });
   }),
   gql.mutation("SetUrgency", ({ variables }) => {
     const { caseId, level, reason } = variables as { caseId: string; level: Case["urgencyLevel"]; reason: string };
