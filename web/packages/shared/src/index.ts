@@ -6,6 +6,7 @@ export * from "./media";
 export * from "./mapStyle";
 export * from "./client";
 export * from "./thread";
+export * from "./collapse";
 export * from "./liveConfig";
 export * from "./resilient";
 export * from "./components/Bubbles";

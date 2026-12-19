@@ -24,8 +24,9 @@ describe("simulator in mock mode", () => {
     expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual([
       "Deepak", "Spare reporter", "Aman", "Kabir", "Neha", "Shelter caretaker",
     ]);
+    expect(screen.getByRole("note")).toHaveTextContent("Simulated phones");
     expect(screen.getByRole("note")).toHaveTextContent(
-      "Simulated phones. Messages enter the same AWS pipeline as WhatsApp (End User Messaging Social event format → SNS → SQS → Lambda).",
+      "Messages enter the same AWS pipeline as WhatsApp: End User Messaging Social event format → SNS → SQS → Lambda.",
     );
   });
 
@@ -76,12 +77,31 @@ describe("simulator in mock mode", () => {
   });
 });
 
+describe("demo scenes", () => {
+  it("shows only the scene's phones and keeps the others mounted but hidden", async () => {
+    render(<MemoryRouter><SimPage client={client()} /></MemoryRouter>);
+    await waitFor(() => expect(screen.getAllByRole("region", { name: /Simulated phone:/ })).toHaveLength(6));
+    await userEvent.click(screen.getByRole("button", { name: "Volunteers" }));
+    const names = () => screen.getAllByRole("region", { name: /Simulated phone:/ }).map((r) => r.getAttribute("aria-label"));
+    expect(names()).toEqual(["Simulated phone: Deepak", "Simulated phone: Aman", "Simulated phone: Kabir", "Simulated phone: Neha"]);
+    expect(screen.getByRole("button", { name: "Volunteers" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Shelter" }));
+    expect(names()).toEqual(["Simulated phone: Deepak", "Simulated phone: Shelter caretaker"]);
+    expect(screen.getAllByRole("region", { name: /Simulated phone:/, hidden: true })).toHaveLength(6);
+  });
+
+  it("opens a scene from the address bar", async () => {
+    render(<MemoryRouter initialEntries={["/sim?scene=report"]}><SimPage client={client()} /></MemoryRouter>);
+    await waitFor(() => expect(screen.getAllByRole("region", { name: /Simulated phone:/ })).toHaveLength(2));
+  });
+});
+
 describe("standalone simulator page", () => {
   it("has no dashboard nav, shows banner and an Open dashboard link in a new tab", async () => {
     render(<MemoryRouter><SimPage client={client()} /></MemoryRouter>);
     await screen.findByRole("region", { name: "Simulated phone: Deepak" });
     expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
-    expect(screen.getByRole("note")).toHaveTextContent("Simulated phones. Messages enter the same AWS pipeline");
+    expect(screen.getByRole("note")).toHaveTextContent("Simulated phones");
     const link = screen.getByRole("link", { name: /Open dashboard/ });
     expect(link).toHaveAttribute("href", "/");
     expect(link).toHaveAttribute("target", "_blank");

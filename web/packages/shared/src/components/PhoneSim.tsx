@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { SimClient } from "../client";
 import { buildTapInput, newRequestId } from "../payload";
+import { collapseRepeats } from "../collapse";
 import { optimisticMessage, threadReducer, type ThreadMessage } from "../thread";
 import type { SimPhone, SimSendInput } from "../types";
 import { MessageBubble } from "./Bubbles";
@@ -28,6 +29,12 @@ export function PhoneSim({ client, phone, fullScreen = false }: {
 }) {
   const { messages, dispatch } = useThread(client, phone.id);
   const [picking, setPicking] = useState(false);
+  const [openRefs, setOpenRefs] = useState<Set<string>>(new Set());
+  // Volunteers get one request per dispatch round; show only the latest per case unless expanded.
+  const { hidden, earlier } = phone.role.toLowerCase() === "volunteer" ? collapseRepeats(messages) : { hidden: new Set<string>(), earlier: new Map<string, { ref: string; ids: string[] }>() };
+  const refOf = new Map<string, string>();
+  earlier.forEach(({ ref, ids }) => ids.forEach((id) => refOf.set(id, ref)));
+  const toggle = (ref: string) => setOpenRefs((s) => { const n = new Set(s); if (n.has(ref)) n.delete(ref); else n.add(ref); return n; });
   const [error, setError] = useState<string | null>(null);
   const chat = useRef<HTMLDivElement>(null);
 
@@ -67,12 +74,23 @@ export function PhoneSim({ client, phone, fullScreen = false }: {
       </header>
       <div ref={chat} className="gm-chat" role="log" aria-live="polite" aria-label={`Chat with ${phone.label}`}>
         {messages.length === 0 && <p className="gm-empty">No messages yet. Say hello.</p>}
-        {messages.map((m) => (
-          <MessageBubble key={m.id} message={m} client={client} actions={{
-            onTap: (msg, tapped) => void send(buildTapInput(phone.id, msg.id, tapped)),
-            onShareLocation: () => setPicking(true),
-          }} />
-        ))}
+        {messages.map((m) => {
+          if (hidden.has(m.id) && !openRefs.has(refOf.get(m.id) ?? "")) return null;
+          const group = earlier.get(m.id);
+          return (
+            <Fragment key={m.id}>
+              {group && (
+                <button type="button" className="gm-earlier" aria-expanded={openRefs.has(group.ref)} onClick={() => toggle(group.ref)}>
+                  {openRefs.has(group.ref) ? `Hide earlier requests for ${group.ref}` : `${group.ids.length} earlier request${group.ids.length > 1 ? "s" : ""} for ${group.ref}`}
+                </button>
+              )}
+              <MessageBubble message={m} client={client} actions={{
+                onTap: (msg, tapped) => void send(buildTapInput(phone.id, msg.id, tapped)),
+                onShareLocation: () => setPicking(true),
+              }} />
+            </Fragment>
+          );
+        })}
       </div>
       {error && <p className="gm-error" role="alert">{error}</p>}
       {picking && (
@@ -93,8 +111,9 @@ export function PhoneSim({ client, phone, fullScreen = false }: {
 
 export function SimBanner() {
   return (
-    <div className="gm-banner gm-block gm-block-purple" role="note">
-      Simulated phones. Messages enter the same AWS pipeline as WhatsApp (End User Messaging Social event format → SNS → SQS → Lambda).
-    </div>
+    <details className="gm-simnote" role="note">
+      <summary>Simulated phones <span aria-hidden="true">ⓘ</span></summary>
+      <p>Messages enter the same AWS pipeline as WhatsApp: End User Messaging Social event format → SNS → SQS → Lambda.</p>
+    </details>
   );
 }

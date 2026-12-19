@@ -145,3 +145,21 @@ h1 .gm-meta, h2 .gm-meta, h3 .gm-meta { letter-spacing: 0; margin-left: .3em; fo
 .gm-map-card-row::first-letter { text-transform: uppercase; }
 .gm-map-card-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 3px #ffffff10; }
 .gm-map-card .maplibregl-popup-tip { border-bottom-color: #1c1c1f !important; }
+
+/* Simulator: compact honesty note and demo scenes. */
+.gm-simnote { font-size: 13px; color: var(--paper); }
+.gm-simnote summary { cursor: pointer; list-style: none; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--purple-bright, #9b7bff);
+  background: color-mix(in srgb, var(--purple-deep) 62%, var(--bg)); }
+.gm-simnote summary::-webkit-details-marker { display: none; }
+.gm-simnote p { position: absolute; z-index: 30; max-width: 420px; margin: 6px 0 0; padding: 10px 12px; border-radius: 10px;
+  background: var(--panel); border: 1px solid var(--line); color: var(--paper); }
+.gm-scenes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.gm-scenes .gm-btn { margin-top: 0; padding: 6px 16px; }
+.gm-slot[hidden] { display: none; }
+@media (min-width: 900px) {
+  .gm-grid-scene { grid-template-columns: repeat(var(--cols, 3), minmax(0, 440px)); justify-content: center; }
+  .gm-grid-scene .gm-phone { height: calc(100dvh - 150px); min-height: 520px; }
+}
+.gm-earlier { align-self: center; background: transparent; border: 1px dashed var(--line); border-radius: 99px; color: var(--muted);
+  font-size: 12px; padding: 3px 12px; cursor: pointer; }
+.gm-earlier:hover { color: var(--paper); border-color: var(--paper); }
