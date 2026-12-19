@@ -97,7 +97,8 @@ export function reportText(r: ReportSummary, loc: CaseLocation | null): string {
   return "(no text)";
 }
 
-const caseTheme = { CRITICAL: "gm-block-red", HIGH: "gm-block-orange", MEDIUM: "gm-block-yellow", LOW: "gm-block-green" };
+// The case header uses the brand orange (as in the approved mockup); only CRITICAL switches to red.
+const caseTheme = { CRITICAL: "gm-block-red", HIGH: "gm-block-orange", MEDIUM: "gm-block-orange", LOW: "gm-block-orange" };
 
 export function CaseBody({ c, modelId, compact = false, onAssigned }: {
   c: Case;
