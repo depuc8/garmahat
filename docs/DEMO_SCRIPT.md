@@ -42,7 +42,7 @@ Run scenarios from the repository root. `make scenario` changes demo stage state
 
 **Setup:** Continue from the winning S2 assignment.
 
-**Taps:** The assigned volunteer marks the person reached, records an outcome, and the coordinator sends the reply to the reporter.
+**Taps:** The winning volunteer taps **Reached**, then picks the outcome (for example "Items given"). No coordinator step: the reporter's phone receives the closing text and a spoken Hindi voice note (Amazon Polly) automatically, and the volunteer gets a thank-you.
 
 **Expected screen:** The case timeline shows reached/outcome state. The simulated reporter thread shows the reply; an available spoken response is rendered as an audio message generated through Polly.
 
@@ -62,7 +62,7 @@ Run scenarios from the repository root. `make scenario` changes demo stage state
 
 **Setup:** `make scenario NAME=s5`.
 
-**Taps:** Dashboard: Shelters → Danapur Women Night Shelter → **Request bed count**. On the Shelter caretaker simulated phone, record or upload `aaj saat bed khaali hain`.
+**Taps:** Dashboard: Shelters → Danapur Women Night Shelter → **Ask for beds**. On the Shelter caretaker simulated phone, record or upload `aaj saat bed khaali hain`.
 
 **Expected screen:** Free beds update from 2 to 7, with the caretaker response reflected in the shelter view, usually within about 30 seconds.
 
