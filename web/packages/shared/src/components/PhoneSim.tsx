@@ -27,9 +27,11 @@ export function PhoneSim({ client, phone, fullScreen = false }: {
   const { messages, dispatch } = useThread(client, phone.id);
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const end = useRef<HTMLDivElement>(null);
+  const chat = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { end.current?.scrollIntoView?.({ block: "end" }); }, [messages.length]);
+  useEffect(() => {
+    if (chat.current) chat.current.scrollTop = chat.current.scrollHeight;
+  }, [messages.length]);
 
   const send = useCallback(async (input: SimSendInput) => {
     setError(null);
@@ -57,11 +59,11 @@ export function PhoneSim({ client, phone, fullScreen = false }: {
       <header className="gm-phone-head">
         <div>
           <h2>{phone.label}</h2>
-          <span className="gm-meta">{phone.number} · Simulated phone</span>
+          <span className="gm-meta">{phone.number}<br />Simulated phone</span>
         </div>
         <span className={`gm-chip gm-chip-${phone.role}`}>{phone.role}</span>
       </header>
-      <div className="gm-chat" role="log" aria-live="polite" aria-label={`Chat with ${phone.label}`}>
+      <div ref={chat} className="gm-chat" role="log" aria-live="polite" aria-label={`Chat with ${phone.label}`}>
         {messages.length === 0 && <p className="gm-empty">No messages yet. Say hello.</p>}
         {messages.map((m) => (
           <MessageBubble key={m.id} message={m} client={client} actions={{
@@ -69,7 +71,6 @@ export function PhoneSim({ client, phone, fullScreen = false }: {
             onShareLocation: () => setPicking(true),
           }} />
         ))}
-        <div ref={end} />
       </div>
       {error && <p className="gm-error" role="alert">{error}</p>}
       {picking && (

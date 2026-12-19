@@ -3,7 +3,7 @@ import { NavLink, Outlet, useOutletContext } from "react-router-dom";
 import { AUTH_ERROR_TEXT, isAuthError, statusChips, timersLabel, type SystemStatus } from "@garmahat/shared";
 import { useAlerts, useSound, useSystemStatus } from "../hooks";
 import { dashMocked } from "../client";
-import { signOutStaff } from "./SignIn";
+import { signOutStaff, type StaffSession } from "./SignIn";
 
 export interface LayoutContext { status: SystemStatus | null; soundOn: boolean; reportAuthError?: (on: boolean) => void }
 
@@ -46,7 +46,7 @@ export function TimersBanner({ scale }: { scale: number | undefined }) {
   return label ? <div className="gm-timers" role="status">{label}</div> : null;
 }
 
-export function Layout() {
+export function Layout({ session }: { session?: StaffSession }) {
   const status = useSystemStatus();
   const [soundOn, toggleSound] = useSound();
   const alerts = useAlerts();
@@ -67,9 +67,15 @@ export function Layout() {
         <StatusChips status={status.data} />
         {dashMocked && <span className="gm-chip gm-chip-warn" role="note">Sample data: live dashboard API not deployed yet</span>}
         {status.error && !statusAuth && <span className="gm-error" role="alert">{status.error}</span>}
-        <button type="button" className="gm-btn gm-mute" aria-pressed={soundOn} onClick={toggleSound}>
-          {soundOn ? "🔔 Escalation sound on" : "🔇 Escalation sound off"}
-        </button>
+        <div className="gm-header-actions">
+          <button type="button" className="gm-btn gm-mute" aria-pressed={soundOn} onClick={toggleSound}>
+            {soundOn ? "🔔 Escalation sound on" : "🔇 Escalation sound off"}
+          </button>
+          {session && <>
+            <span className="gm-meta">Signed in as {session.user}</span>
+            <button type="button" className="gm-btn" onClick={session.signOut}>Sign out</button>
+          </>}
+        </div>
       </header>
       <div className="gm-alerts" role="log" aria-label="Alerts" aria-live="polite">
         {alerts.slice(0, 1).map((a) => <p key={a.id} className={`gm-alert gm-alert-${a.kind.toLowerCase()}`}>⚠ {a.message}</p>)}

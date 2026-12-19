@@ -2,36 +2,75 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { useInlineError, type LayoutContext } from "../components/Layout";
 import { CaseBody, useCase } from "./CaseDetail";
-import { MapView, URGENCY_COLOR, isEscalated, sortQueue, type CaseSummary, type MapPin, type Shelter, type Volunteer } from "@garmahat/shared";
+import { MapView, URGENCY_COLOR, isEscalated, sortQueue, type CaseSummary, type MapPin, type MapSnapshot, type Shelter, type Volunteer } from "@garmahat/shared";
 import { dashClient } from "../client";
 import { playEscalationSound, useSnapshot } from "../hooks";
 import { IssueLinkButton } from "../components/IssueLink";
 import { StateBadge, UrgencyBadge, ageMin } from "../components/Badges";
 
-function QueueItem({ c, selected, onSelect }: { c: CaseSummary; selected: boolean; onSelect: (id: string) => void }) {
+const levels = ["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const;
+
+export function QueueItem({ c, selected }: { c: CaseSummary; selected: boolean }) {
+  const minutes = ageMin(c.createdAt);
   return (
-    <div className={`gm-q-item${isEscalated(c) ? " gm-q-escalated" : ""}${selected ? " gm-q-selected" : ""}`}>
-      <button type="button" className="gm-q-pick" aria-pressed={selected} onClick={() => onSelect(c.id)}>
-        <span className="gm-q-top"><strong>{c.shortRef}</strong> <UrgencyBadge level={c.urgencyLevel} /> <StateBadge state={c.state} /></span>
-        <span className="gm-q-sum">{c.peopleSummary ?? "No summary yet"}</span>
-        <span className="gm-meta">
-          {ageMin(c.createdAt)} min ago{c.medicalFlag ? " · medical flag" : ""}{c.assignedVolunteerName ? ` · ${c.assignedVolunteerName}` : ""}
-        </span>
-      </button>
-      <Link to={`/cases/${c.id}`} className="gm-q-open">Open {c.shortRef}</Link>
-    </div>
+    <Link to={`/cases/${c.id}`} className={`gm-q-item${isEscalated(c) ? " gm-q-escalated" : ""}${selected ? " gm-q-selected" : ""}`}>
+      <span><strong>{c.shortRef}</strong> <UrgencyBadge level={c.urgencyLevel} /> <StateBadge state={c.state} /></span>
+      <span>{c.peopleSummary?.trim() || "Waiting for report details…"}</span>
+      <span className="gm-meta">
+        {minutes ? `${minutes} min ago` : "just now"}{c.medicalFlag ? " · medical flag" : ""}{c.assignedVolunteerName ? ` · ${c.assignedVolunteerName}` : ""}
+      </span>
+    </Link>
   );
 }
 
-function DetailPanel({ id, modelId }: { id: string | null; modelId: string | undefined }) {
-  const { data, error, loading } = useCase(id ?? undefined);
-  const shown = useInlineError(id ? error : null);
+function freeBeds(shelters: Shelter[]) {
+  let total = 0;
+  for (const shelter of shelters) {
+    if (shelter.freeBeds === null) return null;
+    total += shelter.freeBeds;
+  }
+  return total;
+}
+
+export function Overview({ snapshot }: { snapshot: MapSnapshot }) {
+  const duty = snapshot.volunteers.filter((v) => v.onDuty);
+  const stale = duty.filter((v) => v.status === "STALE").length;
+  const shelters = snapshot.shelters.filter((s) => s.active);
+  const beds = freeBeds(shelters);
+  const women = freeBeds(shelters.filter((s) => s.type === "WOMEN"));
+  return (
+    <section className="gm-panel gm-detail-panel gm-overview" aria-labelledby="overview-h">
+      <h2 id="overview-h">Tonight in Patna</h2>
+      <h3>Open cases</h3>
+      <ul className="gm-levels">
+        {levels.map((level) => (
+          <li key={level} style={{ color: URGENCY_COLOR[level] }}>
+            <strong>{snapshot.cases.filter((c) => c.urgencyLevel === level).length}</strong> {level.toLowerCase()}
+          </li>
+        ))}
+      </ul>
+      <h3>Volunteers on duty <strong>{duty.length}</strong></h3>
+      <p>{duty.filter((v) => v.status === "FREE").length} free · {duty.filter((v) => v.status === "BUSY").length} busy
+        {stale > 0 && ` · ${stale} stale`}
+      </p>
+      {(beds !== null || women !== null) && <>
+        <h3>Free shelter beds {beds !== null && <strong>{beds}</strong>}</h3>
+        {women !== null && <p>{women} women-only beds</p>}
+        {shelters.some((s) => !s.fresh) && <p className="gm-meta">Some bed reports are unconfirmed.</p>}
+      </>}
+      <p className="gm-hint">Select a case in the queue or on the map.</p>
+    </section>
+  );
+}
+
+function DetailPanel({ id, modelId }: { id: string; modelId: string | undefined }) {
+  const { data, error, loading } = useCase(id);
+  const shown = useInlineError(error);
   return (
     <section className="gm-panel gm-detail-panel" aria-label="Case detail" tabIndex={-1}>
-      {!id && <p className="gm-empty">Select a case in the queue or on the map.</p>}
       {shown && <p className="gm-error" role="alert">{shown}</p>}
-      {id && loading && !error && <p className="gm-meta">Loading case…</p>}
-      {id && !loading && !error && !data && <p className="gm-error" role="alert">Case not found.</p>}
+      {loading && !error && <p className="gm-meta">Loading case…</p>}
+      {!loading && !error && !data && <p className="gm-error" role="alert">Case not found.</p>}
       {data && <><p className="gm-meta"><Link to={`/cases/${data.id}`}>Open full page</Link></p><CaseBody c={data} modelId={modelId} compact /></>}
     </section>
   );
@@ -132,7 +171,7 @@ export function OperationsPage() {
       <section className="gm-mapcol" aria-label="Live map">
         <MapView pins={pins} height="100%" label="Live map of cases, volunteers and shelters" />
         <p className="gm-legend gm-meta">
-          Pins: {(["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const).map((l) => (
+          Pins: {levels.map((l) => (
             <span key={l}><i className="gm-swatch" style={{ background: URGENCY_COLOR[l] }} />{l.toLowerCase()} </span>
           ))}
           · Dots: volunteers · Squares: shelters
@@ -151,7 +190,7 @@ export function OperationsPage() {
               <li key={c.id} className="gm-q-wrap">
                 {i === 0 && escalatedCount > 0 && <p className="gm-q-head">Pinned: escalated ({escalatedCount})</p>}
                 {i === escalatedCount && escalatedCount > 0 && <p className="gm-q-head">By urgency, then age</p>}
-                <QueueItem c={c} selected={c.id === selected} onSelect={setSelected} />
+                <QueueItem c={c} selected={c.id === selected} />
               </li>
             ))}
           </ol>
@@ -159,7 +198,7 @@ export function OperationsPage() {
         {data && <VolunteersPanel volunteers={data.volunteers} />}
         {data && <SheltersPanel shelters={data.shelters} />}
       </aside>
-      <DetailPanel id={selected} modelId={status?.modelId} />
+      {selected ? <DetailPanel id={selected} modelId={status?.modelId} /> : data && <Overview snapshot={data} />}
     </main>
   );
 }

@@ -5,6 +5,12 @@ import { liveConfig, simClient as defaultClient } from "../client";
 import { clearAll } from "../mocks/store";
 import type { StaffSession } from "../components/SignIn";
 
+function phoneRank({ id, role }: SimPhone) {
+  if (id === "riya" || id === "sim-riya") return 0;
+  if (role.toLowerCase() === "reporter") return 1;
+  return role.toLowerCase() === "volunteer" ? 2 : 3;
+}
+
 function usePhones(client: SimClient) {
   const [phones, setPhones] = useState<SimPhone[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -19,7 +25,9 @@ export function SimPage({ client = defaultClient, session }: { client?: SimClien
   const [epoch, setEpoch] = useState(0);
   // Test phones (zz-*) stay out of the walkthrough grid; /sim?test=1 shows them for smoke tests.
   const [params] = useSearchParams();
-  const shown = (phones ?? []).filter((p) => params.get("test") === "1" || !p.id.startsWith("zz-"));
+  const shown = (phones ?? [])
+    .filter((p) => params.get("test") === "1" || !p.id.startsWith("zz-"))
+    .sort((a, b) => phoneRank(a) - phoneRank(b) || a.label.localeCompare(b.label));
   return (
     <>
       <header className="gm-simhead">

@@ -1,3 +1,4 @@
+import { Urgency } from "../components/Urgency";
 import { useEffect, useRef, useState } from "react";
 import { Link, useOutletContext, useParams } from "react-router-dom";
 import { useInlineError, type LayoutContext } from "../components/Layout";
@@ -109,9 +110,9 @@ export function CaseBody({ c, modelId, compact = false, onAssigned }: {
       <div className={compact ? "gm-detail-stack" : "gm-detail-grid"}>
         <section className="gm-panel" aria-labelledby="sum-h">
           <h2 id="sum-h">Summary</h2>
-          <p>{c.peopleSummary ?? "No summary yet"}</p>
+          <p>{c.peopleSummary ?? "Waiting for report details…"}</p>
+          <Urgency breakdown={c.scoreBreakdown} />
           <dl className="gm-dl">
-            <dt>Urgency score</dt><dd>{c.urgencyScore}{c.scoreBreakdown ? ` (${c.scoreBreakdown.levelReason})` : ""}</dd>
             <dt>Needs</dt><dd>{c.needs.length ? c.needs.map((n) => `${n.quantity}× ${n.item}`).join(", ") : "—"}</dd>
             <dt>Place</dt><dd>{c.location?.landmark ?? c.location?.address ?? "—"}</dd>
             <dt>Assigned</dt><dd>{c.assignment ? `${c.assignment.volunteerName}${c.assignment.etaS ? `, ETA ${Math.round(c.assignment.etaS / 60)} min` : ""}` : "Nobody yet"}</dd>
