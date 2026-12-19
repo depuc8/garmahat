@@ -41,7 +41,8 @@ export function PositionPanel({ volunteer, pending, onPosition }: {
 
   const shown = pending?.point ?? volunteer.position;
   return (
-    <section className="vol-card" aria-labelledby="pos-h">
+    <section className="gm-block gm-block-dark vol-sec" aria-labelledby="pos-h">
+      <p className="vol-kicker">{t("pos.kicker")}</p>
       <h2 id="pos-h">{t("pos.title")}</h2>
       <div className="vol-seg" role="radiogroup" aria-label={t("pos.title")}>
         {(["pin", "live"] as const).map((m) => (

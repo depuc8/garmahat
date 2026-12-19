@@ -58,6 +58,8 @@ function SignIn({ auth, onDone }: { auth: VolunteerAuth; onDone: (s: Session) =>
   );
 }
 
+const TRAVEL_ICON: Record<TravelMode, string> = { WALKING: "🚶", TWO_WHEELER: "🛵", CAR: "🚗" };
+
 export function App({ auth, client, subscribe, demoOffer }: AppProps) {
   const [session, setSession] = useState<Session | null>(auth.current());
   return (
@@ -71,12 +73,13 @@ export function App({ auth, client, subscribe, demoOffer }: AppProps) {
 function Signed({ client, subscribe, demoOffer }: Pick<AppProps, "client" | "subscribe" | "demoOffer">) {
   const v = useVolunteer(client, subscribe);
   const [now, setNow] = useState(() => Date.now());
-  const [travel, setTravel] = useState<TravelMode>("TWO_WHEELER");
+  const [travel, setTravel] = useState<TravelMode | null>(null);
   const [pos, setPos] = useState<{ point: GeoPoint; source: PositionSource } | null>(null);
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
 
   if (!v.me) return <main className="vol-page"><p role="status">{v.error ? t("common.error", { message: v.error }) : t("common.loading")}</p></main>;
   const { volunteer, activeCase } = v.me;
+  const mode: TravelMode = travel ?? volunteer.travelMode ?? "TWO_WHEELER";
   const onPosition = (p: GeoPoint, source: PositionSource, accuracyM?: number) => {
     setPos({ point: p, source });
     if (volunteer.onDuty) void v.updatePosition(p, source, accuracyM);
@@ -84,24 +87,34 @@ function Signed({ client, subscribe, demoOffer }: Pick<AppProps, "client" | "sub
   const sorted = [...v.offers].sort((a, b) => Number(["accepted", "passed"].includes(a.status)) - Number(["accepted", "passed"].includes(b.status)));
   return (
     <main className="vol-page">
-      <h1>{t("app.title")}</h1>
-      <p className="gm-meta">{t("app.signedInAs", { name: volunteer.name })}</p>
+      <header className="gm-block gm-block-orange vol-sec vol-hero">
+        <p className="vol-kicker">{t("app.kicker")}</p>
+        <h1>{t("app.hello", { name: volunteer.name })}</h1>
+        <p>{t("app.thanks")}</p>
+        <p className="vol-signed">{t("app.signedInAs", { name: volunteer.name })}</p>
+      </header>
       {v.error && <p className="gm-error" role="alert">{t("common.error", { message: v.error })}</p>}
 
-      <section className="vol-card" aria-labelledby="duty-h">
+      <section className={`gm-block vol-sec ${volunteer.onDuty ? "gm-block-green" : "gm-block-dark"}`} aria-labelledby="duty-h">
+        <p className="vol-kicker">{t("duty.kicker")}</p>
         <div className="vol-row">
           <h2 id="duty-h">{volunteer.onDuty ? t("duty.on") : t("duty.off")}</h2>
           <button type="button" role="switch" aria-checked={volunteer.onDuty} aria-label={t("duty.toggle")}
             className={`vol-switch${volunteer.onDuty ? " vol-switch-on" : ""}`}
-            onClick={() => void v.setDuty(!volunteer.onDuty, pos?.point, travel)}><span /></button>
+            onClick={() => void v.setDuty(!volunteer.onDuty, pos?.point, mode)}><span /></button>
         </div>
-        <p className="gm-meta">{t("duty.help")}</p>
-        <label className="vol-field">
-          <span className="gm-meta">{t("travel.label")}</span>
-          <select className="vol-select" value={travel} onChange={(e) => setTravel(e.target.value as TravelMode)} disabled={volunteer.onDuty}>
-            {(["WALKING", "TWO_WHEELER", "CAR"] as const).map((m) => <option key={m} value={m}>{t(`travel.${m}`)}</option>)}
-          </select>
-        </label>
+        <p className="vol-help">{t("duty.help")}</p>
+        <p className="vol-kicker" id="travel-h">{t("travel.label")}</p>
+        {/* Buttons, not a dropdown: one tap, and the mode can change while on duty. */}
+        <div className="vol-seg vol-seg-3" role="radiogroup" aria-labelledby="travel-h">
+          {(["WALKING", "TWO_WHEELER", "CAR"] as const).map((m) => (
+            <button key={m} type="button" role="radio" aria-checked={mode === m}
+              className={`gm-btn vol-big vol-travel${mode === m ? " gm-primary" : ""}`}
+              onClick={() => { setTravel(m); if (volunteer.onDuty && m !== volunteer.travelMode) void v.setDuty(true, undefined, m); }}>
+              <span aria-hidden="true" className="vol-travel-icon">{TRAVEL_ICON[m]}</span>{t(`travel.${m}`)}
+            </button>
+          ))}
+        </div>
       </section>
 
       {v.doneRef && !activeCase && (
@@ -113,7 +126,8 @@ function Signed({ client, subscribe, demoOffer }: Pick<AppProps, "client" | "sub
           onRelease={() => void v.release(activeCase.caseId)}
           onSave={(codes, extra) => void v.recordOutcome(activeCase.caseId, activeCase.caseRef, codes, extra)} />
       ) : (
-        <section aria-labelledby="offers-h">
+        <section className="vol-offers" aria-labelledby="offers-h">
+          <p className="vol-kicker">{t("offers.kicker")}</p>
           <h2 id="offers-h">{t("offers.title")}</h2>
           {sorted.length === 0 && <p className="gm-meta">{t(volunteer.onDuty ? "offers.none" : "offers.offDuty")}</p>}
           {sorted.map((o) => (
