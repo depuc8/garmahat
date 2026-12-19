@@ -1,9 +1,11 @@
+import type { Map as LibreMap } from "maplibre-gl";
 import { useEffect, useRef } from "react";
 import { mapStyleFromEnv } from "../mapStyle";
 import { PATNA_BOUNDS, PATNA_CENTER, clampToPatna } from "../patna";
+import { starfieldBackground } from "./starfield";
 
 // The ONLY file that touches MapLibre. Swap this for Amazon Location later.
-// Base style: VITE_MAP_STYLE_URL (Amazon Location) when set, otherwise a plain offline style (no external tiles).
+// Base style: VITE_MAP_STYLE_URL (Amazon Location) when set, otherwise a plain dark background.
 
 export interface MapPin {
   id: string;
@@ -26,6 +28,45 @@ export interface MapViewProps {
   onPick?: (p: { lat: number; lng: number }) => void;
   height?: number | string;
   label?: string;
+}
+
+function addNightGlobe(map: LibreMap) {
+  const lights = "gm-black-marble";
+  map.setProjection({ type: "globe" });
+  map.setSky({
+    "sky-color": "transparent",
+    "horizon-color": "transparent",
+    "fog-ground-blend": 1,
+    "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 3, 1, 6, 0],
+  });
+
+  // Optional imagery can be unavailable. Preserve MapLibre's default
+  // reporting for errors from the base map and other sources.
+  map.on("error", (event) => {
+    if (!("sourceId" in event && event.sourceId === lights)) console.error(event.error);
+  });
+  map.addSource(lights, {
+    type: "raster",
+    tiles: [
+      "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png",
+    ],
+    tileSize: 256,
+    maxzoom: 8,
+    attribution: "Imagery: NASA GIBS / Black Marble",
+  });
+  const firstLabel = map.getStyle().layers.find((layer) => layer.type === "symbol");
+  map.addLayer({
+    id: lights,
+    type: "raster",
+    source: lights,
+    maxzoom: 6,
+    paint: {
+      "raster-opacity": ["interpolate", ["linear"], ["zoom"], 3, 1, 6, 0],
+    },
+  }, firstLabel?.id);
+  const container = map.getContainer();
+  container.style.background = starfieldBackground();
+  map.once("remove", () => container.style.removeProperty("background"));
 }
 
 type MarkerLike = { remove: () => unknown };
@@ -62,11 +103,12 @@ export function MapView({ marker, pins, onPick, height = 120, label = "Map" }: M
           style: mapStyleFromEnv(),
           center: [start.lng, start.lat],
           zoom: pannable ? 11 : 13,
-          maxBounds: pannable ? PATNA_BOUNDS : undefined,
+          maxBounds: interactive && !manyPins ? PATNA_BOUNDS : undefined,
           interactive: pannable,
           // Map data attribution is required by Amazon Location's data providers.
           attributionControl: { compact: true },
         });
+        if (manyPins) map.once("style.load", () => addNightGlobe(map));
         let fitted = false;
         const mk = new maplibregl.Marker({ color: "#8b9cff" });
         markerRef.current = mk;
