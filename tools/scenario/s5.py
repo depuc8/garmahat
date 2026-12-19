@@ -11,7 +11,7 @@ from garmahat.services.case import stamp
 CARETAKER = "caretaker"
 SHELTER_NAME = "Danapur Women Night Shelter"
 PROMPT = (
-    f'Dashboard: open Shelters → {SHELTER_NAME} → "Request bed count". '
+    f'Dashboard: open Shelters → {SHELTER_NAME} → "Ask for beds". '
     'Then on the Shelter caretaker phone, record or upload the voice note "aaj saat bed khaali hain". '
     "Expected: free beds 2 → 7 within ~30 s."
 )
