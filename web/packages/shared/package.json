@@ -16,6 +16,9 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@fontsource/inter-tight": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/noto-sans-devanagari": "^5.3.2",
     "aws-amplify": "^6.22.3",
     "maplibre-gl": "^6.22.0",
     "react": "^19.3.1",

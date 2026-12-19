@@ -82,3 +82,6 @@ in the same pull request that adds it.
 | Corepack | MIT | Enable pnpm for the optional web build |
 | pnpm | MIT | Install and build web workspace packages in CI |
 | qrcode (+ @types/qrcode) | MIT | Dashboard: QR code for a volunteer's one-time sign-in link |
+| @fontsource/inter-tight | OFL-1.1 | Self-hosted web headings and body text |
+| @fontsource/jetbrains-mono | OFL-1.1 | Self-hosted web labels and chips |
+| @fontsource/noto-sans-devanagari | OFL-1.1 | Self-hosted Devanagari text |
