@@ -76,6 +76,7 @@ function DetailPanel({ id, modelId }: { id: string; modelId: string | undefined 
   );
 }
 
+const plural = (item: string, n: number) => (n === 1 || /s$/.test(item) ? item : `${item}s`);
 const hm = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true });
 
 function ShelterRow({ s }: { s: Shelter }) {
@@ -167,7 +168,7 @@ export function OperationsPage() {
       dot: v.status === "FREE" ? "#3DDC84" : v.status === "STALE" ? "#8A8983" : "#9B76FF",
       details: [
         `${v.status.toLowerCase()} · ${v.travelMode.toLowerCase().replaceAll("_", " ")}`,
-        `Bag: ${v.bag.length ? v.bag.map((b) => `${b.quantity} ${b.item.replaceAll("_", " ")}`).join(", ") : "empty"}`,
+        `Bag: ${v.bag.length ? v.bag.map((b) => `${b.quantity} ${plural(b.item.replaceAll("_", " "), b.quantity)}`).join(", ") : "empty"}`,
         ...(v.positionAt ? [`Position ${hm(v.positionAt)}`] : []),
         `${v.assignmentsTonight} ${v.assignmentsTonight === 1 ? "case" : "cases"} tonight`,
       ],
