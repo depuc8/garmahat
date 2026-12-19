@@ -112,7 +112,7 @@ export function PhoneSim({ client, phone, fullScreen = false }: {
 export function SimBanner() {
   return (
     <details className="gm-simnote" role="note">
-      <summary>Simulated phones <span aria-hidden="true">ⓘ</span></summary>
+      <summary>Simulated phones</summary>
       <p>Messages enter the same AWS pipeline as WhatsApp: End User Messaging Social event format → SNS → SQS → Lambda.</p>
     </details>
   );
