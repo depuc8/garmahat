@@ -5,6 +5,12 @@ const parts = [
   ["vulnerability", "#c5a3ff"], ["cold", "#75caff"],
   ["exposure", "#ffb45e"], ["waiting", "#63ddbd"],
 ] as const;
+const reasons: Record<string, string> = {
+  score: "Level set by the score thresholds.",
+  red_flag: "Raised by a red flag in the report.",
+  coordinator_override: "Level set by a coordinator.",
+  fallback_floor: "Minimum level applied while triage is unavailable.",
+};
 const thresholds = [[35, "medium"], [55, "high"], [75, "critical"]] as const;
 
 export function Urgency({ breakdown }: { breakdown: ScoreBreakdown | null }) {
@@ -34,7 +40,7 @@ export function Urgency({ breakdown }: { breakdown: ScoreBreakdown | null }) {
           <li key={key}><i className="gm-swatch" style={{ background: color }} />{key} <strong>{breakdown[key]}</strong></li>
         ))}
       </ul>
-      <div>{levelReason}</div>
+      {levelReason && <div>{reasons[levelReason] ?? levelReason}</div>}
       {redFlags.length > 0 && <ul className="gm-chips" aria-label="Red flags">
         {redFlags.map((flag) => <li className="gm-chip" key={flag}>{flag}</li>)}
       </ul>}
