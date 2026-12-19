@@ -78,13 +78,21 @@ def main(
             return 0
         config, writes = config_writes(repo, scale)
         if name != "timers":
-            writes.extend(volunteer_writes(repo, s2.roster(os.getenv("SPOT")) if name == "s2" else ROSTERS[name]))
+            writes.extend(
+                volunteer_writes(
+                    repo, s2.roster(os.getenv("SPOT")) if name == "s2" else ROSTERS[name]
+                )
+            )
         # NOREPORT=1 on s2: place the race roster but leave the report to a person on Deepak's phone.
         manual = name == "s2" and os.getenv("NOREPORT") == "1"
         graphql = sender() if name in ("s2", "s3") and not manual else None
         repo.commit(*writes)
         if manual:
-            where = "Priya and Aman at Golghar Men Night Shelter" if os.getenv("SPOT") == "shelter" else "Volunteers placed around Patna Junction"
+            where = (
+                "Priya and Aman at Golghar Men Night Shelter"
+                if os.getenv("SPOT") == "shelter"
+                else "Volunteers placed around Patna Junction"
+            )
             print(f"{where}. Send the report from Deepak's phone now.")
             print(s2.RACE_PROMPT)
             return 0
