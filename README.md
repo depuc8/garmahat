@@ -14,8 +14,11 @@ It is for cold-night response coordinators, community volunteers, shelter careta
 | Voice notes via Amazon Transcribe | **Real** transcription path |
 | Polly spoken replies | **Real** Amazon Polly synthesis path |
 | Claim race, dispatch, escalation | **Real** conditional/transactional claims and Step Functions workflow |
+| Manual assignment by coordinator | **Real** coordinator assignment with a recorded reason |
 | Dashboard and volunteer web view | **Real** deployed web clients and live AWS data path |
+| Case trace panel (workflow run, logs link, redacted triage record) | **Real** |
 | Caretaker bed updates | **Real** request and voice/text bed update path |
+| Volunteer thank-you after outcome | **Real** |
 | Surge/drills | **Not shipped** |
 
 “Real” describes implemented AWS-backed behavior; it is not a claim of production readiness. Simulated and stubbed behavior is labelled in the UI.
