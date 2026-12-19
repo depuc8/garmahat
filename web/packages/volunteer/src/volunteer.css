@@ -24,3 +24,21 @@ textarea.vol-input { min-height: 64px; resize: vertical; }
 .vol-outcomes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .vol-outcomes .gm-btn { margin: 0; }
 .vol-bag { list-style: none; margin: 0; padding: 0; } .vol-bag li { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); text-transform: capitalize; }
 .vol-zero strong { color: var(--danger); }
+
+/* Personality pass: coloured blocks like the dashboard, a mono kicker over each heading. */
+.vol-sec { padding: 16px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 4px; }
+.vol-sec p { margin: 0; }
+.vol-kicker { font: 500 11px/1.4 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--accent); margin: 0; }
+.vol-page h2 { font-size: 24px; letter-spacing: -.01em; line-height: 1.15; }
+.vol-hero { padding: 20px 18px; gap: 6px; }
+.vol-hero h1 { font-size: 40px; line-height: 1; letter-spacing: -.03em; margin: 2px 0 4px; }
+.vol-hero p { font-size: 15px; }
+.vol-hero .vol-signed { font: 500 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; opacity: .75; margin-top: 6px; }
+.vol-help { color: var(--muted); font-size: 13px; }
+.vol-seg-3 { grid-template-columns: repeat(3, 1fr); }
+.vol-travel { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 64px; font-size: 13px; }
+.vol-travel-icon { font-size: 22px; line-height: 1; }
+.vol-offers { display: flex; flex-direction: column; gap: 6px; padding: 4px 2px; }
+.vol-offers > .vol-kicker { color: var(--orange-bright); }
+.vol-sec .vol-bag li { border-bottom-color: #ffffff1c; font-size: 15px; }
+.vol-sec .vol-bag strong { font: 600 18px/1 var(--mono); color: var(--paper); }

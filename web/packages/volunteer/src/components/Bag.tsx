@@ -3,7 +3,8 @@ import type { ItemQty } from "../types";
 
 export function Bag({ bag }: { bag: ItemQty[] }) {
   return (
-    <section className="vol-card" aria-labelledby="bag-h">
+    <section className="gm-block gm-block-purple vol-sec" aria-labelledby="bag-h">
+      <p className="vol-kicker">{t("bag.kicker")}</p>
       <h2 id="bag-h">{t("bag.title")}</h2>
       {bag.length === 0 ? <p className="gm-meta">{t("bag.empty")}</p> : (
         <ul className="vol-bag">
