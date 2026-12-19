@@ -151,15 +151,35 @@ export function OperationsPage() {
     if (!data) return [];
     const cases = queue.flatMap((c): MapPin[] => c.point ? [{
       id: c.id, kind: "case", lat: c.point.lat, lng: c.point.lng, color: URGENCY_COLOR[c.urgencyLevel],
-      label: `${c.shortRef}, ${c.urgencyLevel}, ${c.state}`, selected: c.id === selected, onSelect: setSelected,
+      label: `${c.shortRef}, ${c.urgencyLevel}, ${c.state}`,
+      title: `${c.shortRef} · ${c.urgencyLevel} ${c.urgencyScore}`,
+      details: [
+        c.peopleSummary ?? "Waiting for report details",
+        `${c.state.toLowerCase().replaceAll("_", " ")} · ${c.assignedVolunteerName ? `assigned to ${c.assignedVolunteerName}` : "nobody assigned yet"}`,
+        `Reported ${hm(c.createdAt)}${c.medicalFlag ? " · medical flag" : ""}`,
+      ], selected: c.id === selected, onSelect: setSelected,
     }] : []);
     const vols = data.volunteers.flatMap((v): MapPin[] => v.position && v.onDuty ? [{
       id: v.id, kind: "volunteer", lat: v.position.lat, lng: v.position.lng,
       color: v.status === "FREE" ? "#4fd18b" : v.status === "STALE" ? "#6b7280" : "#8b9cff", label: `Volunteer ${v.name}, ${v.status.toLowerCase()}`,
+      title: `${v.name} · volunteer`,
+      details: [
+        `${v.status.toLowerCase()} · ${v.travelMode.toLowerCase().replaceAll("_", " ")}`,
+        `Bag: ${v.bag.length ? v.bag.map((b) => `${b.quantity} ${b.item.replaceAll("_", " ")}`).join(", ") : "empty"}`,
+        ...(v.positionAt ? [`Position ${hm(v.positionAt)}`] : []),
+        `${v.assignmentsTonight} ${v.assignmentsTonight === 1 ? "case" : "cases"} tonight`,
+      ],
     }] : []);
     const shelters = data.shelters.flatMap((s): MapPin[] => s.active ? [{
       id: s.id, kind: "shelter", lat: s.point.lat, lng: s.point.lng, color: "#8b9cff",
       label: `Shelter ${s.name}, ${s.freeBeds === null ? "beds unknown" : `${s.freeBeds} beds free`}`,
+      title: s.name,
+      details: [
+        s.freeBeds === null ? `Beds unknown (capacity ${s.capacity})` : `${s.freeBeds} of ${s.capacity} beds free`,
+        `${s.type.toLowerCase()} shelter${s.openingHours ? ` · ${s.openingHours}` : ""}`,
+        s.fresh && s.bedsUpdatedAt ? `Beds updated ${hm(s.bedsUpdatedAt)}` : "Bed count unconfirmed",
+        ...(s.hasCaretaker ? ["Caretaker can be asked for beds"] : []),
+      ],
     }] : []);
     return [...cases, ...vols, ...shelters];
   }, [data, queue, selected]);

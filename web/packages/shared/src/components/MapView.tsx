@@ -14,8 +14,11 @@ export interface MapPin {
   color: string;
   /** "case" renders a teardrop-ish pin, "volunteer" a small dot, "shelter" a square. */
   kind: "case" | "volunteer" | "shelter";
-  /** Accessible name, also shown as a tooltip. */
+  /** Accessible name, also the hover card's title when `title` is not set. */
   label: string;
+  /** Hover card: a short title and a few detail lines (plain text). */
+  title?: string;
+  details?: string[];
   selected?: boolean;
   onSelect?: (id: string) => void;
 }
@@ -130,10 +133,31 @@ export function MapView({ marker, pins, onPick, height = 120, label = "Map" }: M
             node.type = "button";
             node.className = `gm-pin gm-pin-${p.kind}${p.selected ? " gm-pin-selected" : ""}`;
             node.style.background = p.color;
-            node.title = p.label;
-            node.setAttribute("aria-label", p.label);
+            node.setAttribute("aria-label", p.details?.length ? `${p.label}. ${p.details.join(". ")}` : p.label);
             node.addEventListener("click", (ev) => { ev.stopPropagation(); p.onSelect?.(p.id); });
-            return new maplibregl.Marker({ element: node }).setLngLat([p.lng, p.lat]).addTo(map);
+            // Hover/focus card built with textContent only (no HTML from data).
+            let card: { remove: () => void } | null = null;
+            const show = () => {
+              if (card) return;
+              const box = document.createElement("div");
+              const h = document.createElement("strong");
+              h.textContent = p.title ?? p.label;
+              box.append(h);
+              for (const line of p.details ?? []) {
+                const d = document.createElement("div");
+                d.textContent = line;
+                box.append(d);
+              }
+              card = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 14, className: "gm-map-card", maxWidth: "280px" })
+                .setLngLat([p.lng, p.lat]).setDOMContent(box).addTo(map);
+            };
+            const hide = () => { card?.remove(); card = null; };
+            node.addEventListener("mouseenter", show);
+            node.addEventListener("mouseleave", hide);
+            node.addEventListener("focus", show);
+            node.addEventListener("blur", hide);
+            const marker = new maplibregl.Marker({ element: node }).setLngLat([p.lng, p.lat]).addTo(map);
+            return { remove: () => { hide(); marker.remove(); } };
           });
         };
         syncRef.current();

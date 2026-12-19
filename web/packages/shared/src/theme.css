@@ -132,3 +132,14 @@ h1 .gm-meta, h2 .gm-meta, h3 .gm-meta { letter-spacing: 0; margin-left: .3em; fo
 .gm-pin-shelter { width: 14px; height: 14px; border-radius: 3px; }
 .gm-pin-selected { outline: 3px solid #fff; outline-offset: 2px; }
 .gm-pending { opacity: .95; }
+
+/* Map hover cards (pins on the live map). */
+.gm-map-card .maplibregl-popup-content { background: var(--panel, #26262a); color: var(--paper); border: 1px solid #ffffff24;
+  border-radius: 6px; padding: 10px 12px; font: 13px/1.45 var(--sans, inherit); box-shadow: 0 8px 24px #0009; pointer-events: none; }
+.gm-map-card .maplibregl-popup-content strong { display: block; font-size: 15px; margin-bottom: 4px; }
+.gm-map-card .maplibregl-popup-content div { color: var(--muted, #b9b7b0); text-transform: none; }
+.gm-map-card .maplibregl-popup-content div::first-letter { text-transform: uppercase; }
+.gm-map-card.maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: var(--panel, #26262a); }
+.gm-map-card.maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: var(--panel, #26262a); }
+.gm-map-card.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--panel, #26262a); }
+.gm-map-card.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--panel, #26262a); }
