@@ -87,3 +87,4 @@ in the same pull request that adds it.
 | @fontsource/inter-tight | OFL-1.1 | Self-hosted web headings and body text |
 | @fontsource/jetbrains-mono | OFL-1.1 | Self-hosted web labels and chips |
 | @fontsource/noto-sans-devanagari | OFL-1.1 | Self-hosted Devanagari text |
+| NASA GIBS / Black Marble | Public domain (NASA imagery, attribution requested) | Dashboard globe city lights (VIIRS, 2016) |
