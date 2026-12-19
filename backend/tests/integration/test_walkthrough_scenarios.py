@@ -119,7 +119,7 @@ def test_s2_noreport_places_roster_without_sending(
     monkeypatch.setenv("NOREPORT", "1")
     assert main(["s2"], repo=stage, sender=unexpected_sender) == 0
     assert duty_roster(stage).keys() == {"Aman", "Neha", "Kabir", "Priya"}
-    assert "Send the report from Riya's phone" in capsys.readouterr().out
+    assert "Send the report from Deepak's phone" in capsys.readouterr().out
 
 
 def test_s3_and_timers_restore_preserve_previous_config(

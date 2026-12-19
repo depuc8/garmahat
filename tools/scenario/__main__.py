@@ -79,12 +79,12 @@ def main(
         config, writes = config_writes(repo, scale)
         if name != "timers":
             writes.extend(volunteer_writes(repo, ROSTERS[name]))
-        # NOREPORT=1 on s2: place the race roster but leave the report to a person on Riya's phone.
+        # NOREPORT=1 on s2: place the race roster but leave the report to a person on Deepak's phone.
         manual = name == "s2" and os.getenv("NOREPORT") == "1"
         graphql = sender() if name in ("s2", "s3") and not manual else None
         repo.commit(*writes)
         if manual:
-            print("Volunteers placed near Patna Junction. Send the report from Riya's phone now.")
+            print("Volunteers placed near Patna Junction. Send the report from Deepak's phone now.")
             print(s2.RACE_PROMPT)
             return 0
         if graphql is not None:

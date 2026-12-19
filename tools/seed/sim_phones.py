@@ -10,7 +10,7 @@ from typing import Any
 import boto3
 
 PHONES = [
-    ("riya", "Riya", "reporter", "+91 00000 00001", "hi-Latn"),
+    ("riya", "Deepak", "reporter", "+91 00000 00001", "hi-Latn"),
     ("aman", "Aman", "volunteer", "+91 00000 00002", "hi-Latn"),
     ("neha", "Neha", "volunteer", "+91 00000 00003", "en"),
     ("kabir", "Kabir", "volunteer", "+91 00000 00004", "hi-Deva"),

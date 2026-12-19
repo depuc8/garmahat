@@ -8,11 +8,11 @@ CONFIRM=RESET make walkthrough-reset
 
 Run scenarios from the repository root. `make scenario` changes demo stage state and requires AWS credentials. In the steps below, “phone” means the clearly labelled **Simulated phone** UI.
 
-## 1. Report: Riya pin and Hindi voice note
+## 1. Report: Deepak pin and Hindi voice note
 
-**Setup:** `CONFIRM=RESET make walkthrough-reset`, then `NOREPORT=1 make scenario NAME=s2`. This puts Priya, Aman, Neha and Kabir on duty near Patna Junction and sends nothing, so the report on camera is the only one. (Plain `make scenario NAME=s2` also sends a scripted Riya report; use it only when no voice note is being recorded.)
+**Setup:** `CONFIRM=RESET make walkthrough-reset`, then `NOREPORT=1 make scenario NAME=s2`. This puts Priya, Aman, Neha and Kabir on duty near Patna Junction and sends nothing, so the report on camera is the only one. (Plain `make scenario NAME=s2` also sends a scripted Deepak report; use it only when no voice note is being recorded.)
 
-**Taps:** Open the Simulated phones view. On Riya's phone, send a location pin near Patna Junction first, then upload the recorded Hindi voice note.
+**Taps:** Open the Simulated phones view. On Deepak's phone, send a location pin near Patna Junction first, then upload the recorded Hindi voice note.
 
 **Expected screen:** A new report/case appears in the dashboard queue with location and voice attachment. The triage indicator reads `AI: stub` while deterministic triage is active.
 
