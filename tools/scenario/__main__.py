@@ -7,7 +7,7 @@ from decimal import Decimal, InvalidOperation
 
 import boto3
 from botocore.config import Config
-from tools.scenario import s2, s3, s7
+from tools.scenario import s2, s3, s5, s7
 from tools.scenario.common import (
     RESET_HINT,
     Graphql,
@@ -21,7 +21,7 @@ from tools.smoke.smoke import deployed_graphql
 from garmahat.adapters.dynamo import CaseRepository, ConditionFailed
 from garmahat.testing.clock import SystemClock
 
-ROSTERS = {"s2": s2.POSITIONS, "s3": s3.POSITIONS, "s7": s7.POSITIONS, "timers": {}}
+ROSTERS = {"s2": s2.POSITIONS, "s3": s3.POSITIONS, "s5": {}, "s7": s7.POSITIONS, "timers": {}}
 
 
 def stage_graphql() -> Graphql:
@@ -50,10 +50,10 @@ def main(
     sender: Callable[[], Graphql] = stage_graphql,
 ) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("name", metavar="{s2,s3,s7,timers}")
+    parser.add_argument("name", metavar="{" + ",".join(ROSTERS) + "}")
     name = parser.parse_args(argv).name
     if name not in ROSTERS:
-        print("NAME must be s2, s3, s7 or timers.")
+        print(f"NAME must be {', '.join(ROSTERS)}.")
         return 1
     default = "0.1" if name == "s3" else "1"
     try:
@@ -72,6 +72,10 @@ def main(
                 SystemClock(),
             )
         check_quiet(repo, os.getenv("FORCE") == "1", "meera" if name == "s7" else None)
+        if name == "s5":
+            s5.prepare(repo, scale)
+            print(s5.PROMPT)
+            return 0
         config, writes = config_writes(repo, scale)
         if name != "timers":
             writes.extend(volunteer_writes(repo, ROSTERS[name]))

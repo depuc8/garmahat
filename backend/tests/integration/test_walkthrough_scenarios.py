@@ -1,22 +1,28 @@
 """Walkthrough commands use DynamoDB Local and an injected simSend transport."""
 
 from collections.abc import Iterator
+from datetime import timedelta
 from decimal import Decimal
 from importlib import import_module
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import boto3
 import pytest
 from botocore.client import BaseClient
 from botocore.config import Config
-from tools.scenario import s2, s7
+from tools.scenario import s2, s5, s7
 from tools.scenario.__main__ import main
 from tools.scenario.common import RESET_HINT, scan
 from tools.smoke.smoke import SEND
 
+from garmahat.adapters.channel import PartyRef
 from garmahat.adapters.dynamo import CaseRepository, encode
+from garmahat.contracts import InboundMessage
 from garmahat.domain.seed_values import SEED_BAG
+from garmahat.services import caretaker
+from garmahat.services.case import stamp
 from garmahat.services.routing import distance
 from garmahat.testing.clock import FakeClock
 from tests.integration.conftest import make_table
@@ -63,6 +69,10 @@ def messages(stage: CaseRepository) -> tuple[list[dict], Any]:
         return {"simSend": {"id": str(len(sent))}}
 
     return sent, lambda: send
+
+
+def danapur_id() -> str:
+    return import_module("patna").stable_id("patna", "SHELTER", "shelter-01")
 
 
 def duty_roster(stage: CaseRepository) -> dict[str, dict]:
@@ -153,7 +163,91 @@ def test_s7_even_forced_refuses_open_meera_case_and_leaves_closed_session(
     assert duty_roster(stage).keys() == {"Aman", "Neha", "Kabir"}
 
 
-@pytest.mark.parametrize("name", ["s2", "s3", "s7", "timers"])
+def test_s5_prepares_only_danapur_beds_and_is_idempotent(
+    stage: CaseRepository, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    def shelters() -> dict[str, dict]:
+        return {row["PK"]: stage.read_item(row["PK"]) for row in scan(stage, "SHELTER#")}
+
+    before = shelters()
+    pk = f"SHELTER#{danapur_id()}"
+    monkeypatch.setenv("SCALE", "0.1")
+    assert main(["s5"], repo=stage, sender=unexpected_sender) == 0
+    assert capsys.readouterr().out.strip() == s5.PROMPT
+    stale_at = stamp(stage.clock.now() - timedelta(hours=6))
+    prepared = shelters()
+    assert prepared == before | {
+        pk: before[pk] | {"freeBeds": 2, "bedsUpdatedAt": stale_at, "bedsSource": "text"}
+    }
+    config = stage.read_item(CITY)
+    version = config["configVersion"]
+    assert stage.read_item(CITY, f"CONFIG#{version}")["timerScale"] == Decimal("0.1")
+
+    stage.clock.sleep(1)
+    assert main(["s5"], repo=stage, sender=unexpected_sender) == 0
+    assert shelters() == prepared
+    assert stage.read_item(CITY) == config
+
+
+def test_s5_retries_a_concurrent_bed_write(
+    stage: CaseRepository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    commit = stage.commit
+    pk = f"SHELTER#{danapur_id()}"
+    competing_update = {
+        "Update": {
+            "TableName": stage.table,
+            "Key": encode({"PK": pk, "SK": "META"}),
+            "UpdateExpression": "SET bedsUpdatedAt = :now",
+            "ConditionExpression": "attribute_exists(PK)",
+            "ExpressionAttributeValues": encode({":now": stamp(stage.clock.now())}),
+        }
+    }
+    attempts = 0
+
+    def race(*writes: dict) -> None:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            commit(competing_update)
+        commit(*writes)
+
+    monkeypatch.setattr(stage, "commit", race)
+    assert main(["s5"], repo=stage, sender=unexpected_sender) == 0
+    assert attempts == 2
+    assert stage.read_item(pk)["freeBeds"] == 2
+
+
+def test_s5_caretaker_reply_updates_prepared_shelter(
+    stage: CaseRepository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(caretaker.messenger, "contact", Mock())
+    assert main(["s5"], repo=stage, sender=unexpected_sender) == 0
+    sid = danapur_id()
+    pk = f"SHELTER#{sid}"
+    assert caretaker.prompt(stage, None, sid, "coordinator", "s5-prompt")
+    assert stage.read_item(pk, "PROMPT#s5-prompt")["caretakerId"] == "caretaker"
+    now = stage.clock.now()
+    caretaker.receive(
+        stage,
+        None,
+        PartyRef(id="caretaker", role="shelter", channel="sim"),
+        InboundMessage.model_validate(
+            {
+                "channel": "fake",
+                "channel_message_id": "s5-reply",
+                "received_at": now,
+                "sender": {"phone_hash": None},
+                "kind": "text",
+                "text": "aaj saat bed khaali hain",
+            }
+        ),
+    )
+    site = stage.read_item(pk)
+    assert (site["freeBeds"], site["bedsSource"], site["bedsUpdatedAt"]) == (7, "text", stamp(now))
+
+
+@pytest.mark.parametrize("name", ["s2", "s3", "s5", "s7", "timers"])
 def test_open_real_case_requires_force(
     name: str,
     stage: CaseRepository,
@@ -165,6 +259,8 @@ def test_open_real_case_requires_force(
     assert main([name], repo=stage, sender=unexpected_sender) == 1
     assert RESET_HINT in capsys.readouterr().out
     assert stage.read_item(CITY)["configVersion"] == 1
+    if name == "s5":
+        assert stage.read_item(f"SHELTER#{danapur_id()}")["bedsSource"] == "seed"
 
     monkeypatch.setenv("FORCE", "1")
     _, sender = messages
