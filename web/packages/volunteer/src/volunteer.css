@@ -1,24 +1,25 @@
 .vol-page { max-width: 480px; margin: 0 auto; padding: 12px 14px 48px; display: flex; flex-direction: column; gap: 12px; }
-.vol-page h1 { font-size: 20px; margin: 4px 0; } .vol-page h2 { font-size: 16px; margin: 0; } .vol-page h3 { font-size: 15px; margin: 0; }
-.vol-card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.vol-page h1 { font-size: 30px; margin: 4px 0; } .vol-page h2 { font-size: 16px; margin: 0; } .vol-page h3 { font-size: 15px; margin: 0; }
+.vol-card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
 .vol-card p { margin: 0; }
 .vol-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .vol-big { min-height: 44px; min-width: 44px; padding: 8px 14px; font-size: 15px; }
 .vol-link { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; color: var(--accent); }
 .vol-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .vol-actions .gm-btn { margin: 0; }
 .vol-field { display: flex; flex-direction: column; gap: 4px; }
+.vol-field > span { font: 500 12px/1.5 var(--mono); letter-spacing: .14em; text-transform: uppercase; }
 .vol-select, .vol-input { min-height: 44px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; }
 textarea.vol-input { min-height: 64px; resize: vertical; }
 .vol-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .vol-seg .gm-btn { margin: 0; }
-.vol-urgency { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; border: 1px solid; white-space: nowrap; }
-.vol-u-critical { color: #ff8a8a; border-color: #ff8a8a; } .vol-u-high { color: #ffb86b; border-color: #ffb86b; }
-.vol-u-medium { color: #f0d56e; border-color: #f0d56e; } .vol-u-low { color: #7fd1c3; border-color: #7fd1c3; }
-.vol-critical { border-left: 4px solid #ff8a8a; } .vol-high { border-left: 4px solid #ffb86b; }
+.vol-urgency { font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 99px; border: 1px solid; white-space: nowrap; }
+.vol-u-critical { color: var(--red-bright); border-color: var(--red-bright); } .vol-u-high { color: var(--orange-bright); border-color: var(--orange-bright); }
+.vol-u-medium { color: var(--yellow); border-color: var(--yellow); } .vol-u-low { color: var(--green-bright); border-color: var(--green-bright); }
+.vol-critical { border-left: 4px solid var(--red-bright); } .vol-high { border-left: 4px solid var(--orange-bright); }
 .vol-result { background: var(--panel-2); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
-.vol-result-accepted { border: 1px solid #7fd1c3; } .vol-result-lost_race, .vol-result-withdrawn, .vol-result-expired { border: 1px solid var(--line); }
+.vol-result-accepted { border: 1px solid var(--green-bright); } .vol-result-lost_race, .vol-result-withdrawn, .vol-result-expired { border: 1px solid var(--line); }
 .vol-switch { width: 56px; height: 44px; border-radius: 22px; border: 1px solid var(--line); background: var(--bg); padding: 4px; display: flex; align-items: center; }
 .vol-switch span { width: 32px; height: 32px; border-radius: 50%; background: var(--muted); transition: transform .15s; }
-.vol-switch-on { background: #1f3b36; border-color: #7fd1c3; } .vol-switch-on span { background: #7fd1c3; transform: translateX(10px); }
+.vol-switch-on { background: #1f3b36; border-color: var(--green-bright); } .vol-switch-on span { background: var(--green-bright); transform: translateX(10px); }
 .vol-fieldset { border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 10px; }
 .vol-outcomes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .vol-outcomes .gm-btn { margin: 0; }
 .vol-bag { list-style: none; margin: 0; padding: 0; } .vol-bag li { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); text-transform: capitalize; }

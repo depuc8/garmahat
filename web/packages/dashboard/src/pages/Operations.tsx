@@ -39,9 +39,9 @@ export function Overview({ snapshot }: { snapshot: MapSnapshot }) {
   const beds = freeBeds(shelters);
   const women = freeBeds(shelters.filter((s) => s.type === "WOMEN"));
   return (
-    <section className="gm-panel gm-detail-panel gm-overview" aria-labelledby="overview-h">
+    <section className="gm-panel gm-detail-panel gm-overview gm-block gm-block-orange" aria-labelledby="overview-h">
       <h2 id="overview-h">Tonight in Patna</h2>
-      <h3>Open cases</h3>
+      <h3 className="gm-label">Open cases</h3>
       <ul className="gm-levels">
         {levels.map((level) => (
           <li key={level} style={{ color: URGENCY_COLOR[level] }}>
@@ -49,12 +49,12 @@ export function Overview({ snapshot }: { snapshot: MapSnapshot }) {
           </li>
         ))}
       </ul>
-      <h3>Volunteers on duty <strong>{duty.length}</strong></h3>
+      <h3 className="gm-label">Volunteers on duty <strong>{duty.length}</strong></h3>
       <p>{duty.filter((v) => v.status === "FREE").length} free · {duty.filter((v) => v.status === "BUSY").length} busy
         {stale > 0 && ` · ${stale} stale`}
       </p>
       {(beds !== null || women !== null) && <>
-        <h3>Free shelter beds {beds !== null && <strong>{beds}</strong>}</h3>
+        <h3 className="gm-label">Free shelter beds {beds !== null && <strong>{beds}</strong>}</h3>
         {women !== null && <p>{women} women-only beds</p>}
         {shelters.some((s) => !s.fresh) && <p className="gm-meta">Some bed reports are unconfirmed.</p>}
       </>}
@@ -112,7 +112,7 @@ function ShelterRow({ s }: { s: Shelter }) {
 
 export function SheltersPanel({ shelters }: { shelters: Shelter[] }) {
   return (
-    <section className="gm-panel gm-shelters" aria-labelledby="shelters-h">
+    <section className="gm-panel gm-shelters gm-block gm-block-shelter" aria-labelledby="shelters-h">
       <h2 id="shelters-h">Shelters</h2>
       <ul className="gm-list">{shelters.map((s) => <ShelterRow key={s.id} s={s} />)}</ul>
     </section>
