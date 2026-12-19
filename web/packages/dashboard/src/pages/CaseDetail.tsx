@@ -97,6 +97,8 @@ export function reportText(r: ReportSummary, loc: CaseLocation | null): string {
   return "(no text)";
 }
 
+const caseTheme = { CRITICAL: "gm-block-red", HIGH: "gm-block-orange", MEDIUM: "gm-block-yellow", LOW: "gm-block-green" };
+
 export function CaseBody({ c, modelId, compact = false, onAssigned }: {
   c: Case;
   modelId?: string | null;
@@ -106,7 +108,7 @@ export function CaseBody({ c, modelId, compact = false, onAssigned }: {
   const point = c.location?.point;
   return (
     <>
-      <h1 className="gm-case-h">{c.shortRef} <UrgencyBadge level={c.urgencyLevel} /> <StateBadge state={c.state} /></h1>
+      <h1 className={`gm-case-h gm-block ${caseTheme[c.urgencyLevel]}`}>{c.shortRef} <UrgencyBadge level={c.urgencyLevel} /> <StateBadge state={c.state} /></h1>
       <div className={compact ? "gm-detail-stack" : "gm-detail-grid"}>
         <section className="gm-panel" aria-labelledby="sum-h">
           <h2 id="sum-h">Summary</h2>

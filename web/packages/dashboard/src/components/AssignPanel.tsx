@@ -66,10 +66,10 @@ export function AssignPanel({ caseId, cityId, onAssigned }: {
   }
 
   return (
-    <section className="gm-panel" aria-labelledby={headingId}>
+    <section className="gm-panel gm-block gm-block-purple" aria-labelledby={headingId}>
       <h2 id={headingId}>Assign manually</h2>
       <form className="gm-buttons" onSubmit={assign}>
-        <label htmlFor={volunteerInputId}>Volunteer</label>
+        <label className="gm-label" htmlFor={volunteerInputId}>Volunteer</label>
         <select id={volunteerInputId} className="gm-input" value={volunteerId} required
           disabled={pending || !volunteers} onChange={(e) => setVolunteerId(e.target.value)}>
           <option value="">
@@ -82,7 +82,7 @@ export function AssignPanel({ caseId, cityId, onAssigned }: {
             </option>
           ))}
         </select>
-        <label htmlFor={reasonInputId}>Reason</label>
+        <label className="gm-label" htmlFor={reasonInputId}>Reason</label>
         <input id={reasonInputId} className="gm-input" type="text" value={reason} required
           maxLength={MAX_REASON_LENGTH} placeholder="Why this volunteer? (shown in the timeline)"
           disabled={pending} onChange={(e) => setReason(e.target.value)} />

@@ -3,7 +3,7 @@ import type { CaseState, CaseSummary, OfferState, UrgencyLevel } from "./types";
 const LEVEL_RANK: Record<UrgencyLevel, number> = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
 
 export const URGENCY_COLOR: Record<UrgencyLevel, string> = {
-  CRITICAL: "#ff5d5d", HIGH: "#ff9f43", MEDIUM: "#f2d14b", LOW: "#4fd18b",
+  CRITICAL: "#FF6F5A", HIGH: "#FF9457", MEDIUM: "#F2C14E", LOW: "#3FDC85",
 };
 
 export const isEscalated = (c: Pick<CaseSummary, "escalated" | "state">): boolean => c.escalated || c.state === "ESCALATED";

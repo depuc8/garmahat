@@ -8,6 +8,11 @@ import { Layout } from "./Layout";
 afterEach(cleanup);
 
 describe("dashboard nav", () => {
+  it("names the Garmahat mark", () => {
+    render(<MemoryRouter><Layout /></MemoryRouter>);
+    expect(within(screen.getByRole("banner")).getByRole("img", { name: "Garmahat" })).toBeVisible();
+  });
+
   it("keeps the staff controls with the escalation toggle in the header", () => {
     render(<MemoryRouter><Layout session={{ user: "demo", signOut: () => {} }} /></MemoryRouter>);
     const header = within(screen.getByRole("banner"));

@@ -1,3 +1,4 @@
+import { Brand } from "./Brand";
 import { useCallback, useEffect, useState } from "react";
 import { NavLink, Outlet, useOutletContext } from "react-router-dom";
 import { AUTH_ERROR_TEXT, isAuthError, statusChips, timersLabel, type SystemStatus } from "@garmahat/shared";
@@ -59,7 +60,7 @@ export function Layout({ session }: { session?: StaffSession }) {
       {(statusAuth || pageAuth > 0) && <AuthErrorBanner />}
       <TimersBanner scale={status.data?.timerScale} />
       <header className="gm-header">
-        <strong className="gm-brand">Garmahat</strong>
+        <Brand />
         <nav aria-label="Main">
           <NavLink to="/" end>Operations</NavLink>
           <a href="/sim" target="_blank" rel="noopener">Phone simulator ↗</a>

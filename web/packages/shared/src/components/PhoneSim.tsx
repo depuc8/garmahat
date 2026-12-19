@@ -7,6 +7,8 @@ import { MessageBubble } from "./Bubbles";
 import { Composer } from "./Composer";
 import { LocationPicker } from "./LocationPicker";
 
+const phoneTheme: Record<string, string> = { reporter: "gm-block-orange", volunteer: "gm-block-purple", shelter: "gm-block-green" };
+
 export function useThread(client: SimClient, phoneId: string) {
   const [messages, dispatch] = useReducer(threadReducer, [] as ThreadMessage[]);
   useEffect(() => {
@@ -56,7 +58,7 @@ export function PhoneSim({ client, phone, fullScreen = false }: {
 
   return (
     <section className={`gm-phone${fullScreen ? " gm-phone-full" : ""}`} aria-label={`Simulated phone: ${phone.label}`}>
-      <header className="gm-phone-head">
+      <header className={`gm-phone-head gm-block ${phoneTheme[phone.role.toLowerCase()] ?? "gm-block-green"}`}>
         <div>
           <h2>{phone.label}</h2>
           <span className="gm-meta">{phone.number}<br />Simulated phone</span>
@@ -91,7 +93,7 @@ export function PhoneSim({ client, phone, fullScreen = false }: {
 
 export function SimBanner() {
   return (
-    <div className="gm-banner" role="note">
+    <div className="gm-banner gm-block gm-block-purple" role="note">
       Simulated phones. Messages enter the same AWS pipeline as WhatsApp (End User Messaging Social event format → SNS → SQS → Lambda).
     </div>
   );

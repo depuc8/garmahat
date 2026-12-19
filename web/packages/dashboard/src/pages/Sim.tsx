@@ -1,3 +1,4 @@
+import { Brand } from "../components/Brand";
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { PhoneSim, SimBanner, clearMedia, type SimClient, type SimPhone } from "@garmahat/shared";
@@ -31,7 +32,7 @@ export function SimPage({ client = defaultClient, session }: { client?: SimClien
   return (
     <>
       <header className="gm-simhead">
-        <strong className="gm-brand">Garmahat</strong>
+        <Brand />
         <span className="gm-spacer" />
         {!liveConfig && (
           <button type="button" className="gm-btn" onClick={() => { clearAll(); clearMedia(); setEpoch((e) => e + 1); }}>

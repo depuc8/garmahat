@@ -36,7 +36,7 @@ describe("timers banner", () => {
 
 describe("urgency colours", () => {
   it("gives every level a distinct colour", () => {
-    expect(URGENCY_COLOR).toEqual({ CRITICAL: "#ff5d5d", HIGH: "#ff9f43", MEDIUM: "#f2d14b", LOW: "#4fd18b" });
+    expect(URGENCY_COLOR).toEqual({ CRITICAL: "#FF6F5A", HIGH: "#FF9457", MEDIUM: "#F2C14E", LOW: "#3FDC85" });
     expect(new Set(Object.values(URGENCY_COLOR)).size).toBe(4);
   });
 });

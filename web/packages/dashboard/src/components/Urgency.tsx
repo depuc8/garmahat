@@ -20,9 +20,9 @@ export function Urgency({ breakdown }: { breakdown: ScoreBreakdown | null }) {
     hour: "numeric", minute: "2-digit", hour12: true,
   });
   return (
-    <section className="gm-urgency" aria-labelledby="urgency-h">
+    <section className="gm-urgency gm-block gm-block-dark" aria-labelledby="urgency-h">
       <div className="gm-score-heading">
-        <h3 id="urgency-h">Why this urgency</h3>
+        <h3 className="gm-label" id="urgency-h">Why this urgency</h3>
         <strong>{score}/100</strong>
         <UrgencyBadge level={level} />
       </div>

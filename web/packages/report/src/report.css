@@ -1,16 +1,16 @@
 .rep-page { max-width: 480px; margin: 0 auto; padding: 12px 14px 48px; display: flex; flex-direction: column; gap: 12px; }
-.rep-page h1 { font-size: 20px; margin: 4px 0; } .rep-page h2 { font-size: 16px; margin: 0; }
+.rep-page h1 { font-size: 30px; margin: 4px 0; } .rep-page h2 { font-size: 16px; margin: 0; }
 .rep-emergency { background: #3a2530; border: 1px solid var(--danger); border-radius: 8px; padding: 10px; margin: 0; font-size: 14px; }
 .rep-form { display: flex; flex-direction: column; gap: 12px; }
-.rep-card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; margin: 0; min-width: 0; }
+.rep-card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px; margin: 0; min-width: 0; }
 .rep-card legend { font-weight: 600; padding: 0 4px; } .rep-card p { margin: 0; }
 .rep-card .gm-map { width: 100%; }
-.rep-label { font-weight: 600; font-size: 15px; }
+.rep-card legend, .rep-label { font: 500 12px/1.5 var(--mono); text-transform: uppercase; letter-spacing: .14em; }
 .rep-input { width: 100%; min-height: 44px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: inherit; }
 .rep-check { display: flex; gap: 10px; align-items: center; min-height: 44px; } .rep-check input { width: 24px; height: 24px; flex: none; }
 .rep-btn { min-height: 44px; min-width: 44px; padding: 10px 16px; font-size: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; color: var(--text); }
-.rep-btn:hover:not(:disabled) { border-color: var(--accent); } .rep-btn:disabled { opacity: .5; cursor: not-allowed; }
-.rep-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.rep-btn:hover:not(:disabled) { border-color: var(--accent); } .rep-btn:disabled { background: var(--panel-2); color: var(--muted); cursor: not-allowed; }
+.rep-primary { background: var(--orange); color: var(--accent-ink); border-color: var(--orange); font-weight: 600; }
 .rep-link { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; color: var(--accent); }
 .rep-error { padding: 0; }
 .rep-state { font-size: 18px; font-weight: 600; }
