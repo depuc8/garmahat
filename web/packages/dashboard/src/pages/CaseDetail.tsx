@@ -106,55 +106,87 @@ export function CaseBody({ c, modelId, compact = false, onAssigned }: {
   onAssigned?: (updated: Case) => void;
 }) {
   const point = c.location?.point;
+  const { triage } = c;
+  const ages = new Set([...(triage?.people.map((person) => person.ageGroup) ?? []), ...c.flags]
+    .map((age) => age.toUpperCase()).filter((age) => ["ELDERLY", "CHILD", "INFANT", "ADULT"].includes(age)));
+  const tags: string[] = [];
+  if (triage) tags.push(`${triage.peopleCount} ${triage.peopleCount === 1 ? "person" : "people"}`);
+  tags.push(...ages);
+  for (const { item, quantity } of c.needs) {
+    const label = quantity > 1 && /^blanket$/i.test(item) ? "Blankets" : item.replaceAll("_", " ");
+    tags.push(`${label} ×${quantity}`);
+  }
+  if (c.medicalFlag) tags.push("Medical flag");
+
   return (
-    <>
-      <h1 className={`gm-case-h gm-block ${caseTheme[c.urgencyLevel]}`}>{c.shortRef} <UrgencyBadge level={c.urgencyLevel} /> <StateBadge state={c.state} /></h1>
-      <div className={compact ? "gm-detail-stack" : "gm-detail-grid"}>
-        <section className="gm-panel" aria-labelledby="sum-h">
-          <h2 id="sum-h">Summary</h2>
-          <p>{c.peopleSummary ?? "Waiting for report details…"}</p>
+    <div className={compact ? "gm-case gm-case-compact" : "gm-case"}>
+      <header className={`gm-case-h gm-block ${caseTheme[c.urgencyLevel]}`}>
+        <div className="gm-label">
+          <UrgencyBadge level={c.urgencyLevel} /> urgency · <StateBadge state={c.state} /> · Opened <time dateTime={c.createdAt}>{new Date(c.createdAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}</time>
+        </div>
+        <h1>{c.shortRef}</h1>
+        <p>{c.peopleSummary || triage?.summaryEn || "Waiting for report details…"}</p>
+        {tags.length > 0 && <ul className="gm-chips">
+          {tags.map((tag, index) => <li className="gm-chip" key={index}>{tag}</li>)}
+        </ul>}
+      </header>
+      <div className="gm-detail-grid">
+        <div className="gm-detail-stack">
           <Urgency breakdown={c.scoreBreakdown} />
-          <dl className="gm-dl">
-            <dt>Needs</dt><dd>{c.needs.length ? c.needs.map((n) => `${n.quantity}× ${n.item}`).join(", ") : "—"}</dd>
-            <dt>Place</dt><dd>{c.location?.landmark ?? c.location?.address ?? "—"}</dd>
-            <dt>Assigned</dt><dd>{c.assignment ? `${c.assignment.volunteerName}${c.assignment.etaS ? `, ETA ${Math.round(c.assignment.etaS / 60)} min` : ""}` : "Nobody yet"}</dd>
-            <dt>Medical flag</dt><dd>{c.medicalFlag ? "Yes" : "No"}</dd>
-            {c.triage && <><dt>Triage</dt><dd>{isStubModel(modelId ?? c.triage.modelId) && <span className="gm-chip gm-chip-warn">AI: stub</span>} {c.triage.summaryEn} · confidence {Math.round(c.triage.confidence * 100)}%</dd></>}
-            {c.flags.length > 0 && <><dt>Flags</dt><dd>{c.flags.join(", ")}</dd></>}
-          </dl>
-          {point && !compact && <MapView marker={point} height={160} label={`Location of ${c.shortRef}`}
-            pins={[{ id: c.id, kind: "case", lat: point.lat, lng: point.lng, color: URGENCY_COLOR[c.urgencyLevel], label: c.shortRef }]} />}
-        </section>
-
-        <section className="gm-panel" aria-labelledby="tr-h">
-          <h2 id="tr-h">Reports (transcript, phone numbers hidden)</h2>
-          {c.reports.length === 0 && <p className="gm-empty">No reports.</p>}
-          {c.reports.map((r) => (
-            <blockquote key={r.id} className="gm-quote">
-              <p>{reportText(r, c.location)}</p>
-              <footer className="gm-meta">{r.channel} · {fmtTime(r.receivedAt)}</footer>
-            </blockquote>
-          ))}
-        </section>
-
-        {onAssigned && (c.state === "DISPATCHING" || c.state === "ESCALATED") &&
-          <AssignPanel key={c.id} caseId={c.id} cityId={c.cityId} onAssigned={onAssigned} />}
-
-        <OffersPanel offers={c.offers} />
-
-        <section className="gm-panel" aria-labelledby="tl-h">
-          <h2 id="tl-h">Timeline</h2>
-          <ol className="gm-timeline">
-            {c.timeline.items.map((e, i) => (
-              <li key={`${e.at}-${i}`}>
-                <time dateTime={e.at}>{fmtTime(e.at)}</time> <strong>{e.action}</strong> <span className="gm-meta">by {e.actor}{e.reason ? ` · ${e.reason}` : ""}</span>
-              </li>
+          <section aria-labelledby="tr-h">
+            <h2 className="gm-label" id="tr-h">Reports · Phone numbers hidden</h2>
+            {c.reports.length === 0 && <p className="gm-empty">No reports.</p>}
+            {c.reports.map((r) => (
+              <blockquote key={r.id} className="gm-quote">
+                <div className="gm-label">
+                  {r.channel === "SIMULATED_WHATSAPP" ? <span className="gm-chip">Simulated phone</span> : r.channel}
+                  {" · "}<time dateTime={r.receivedAt}>{fmtTime(r.receivedAt)}</time>
+                </div>
+                <p>{reportText(r, c.location)}</p>
+              </blockquote>
             ))}
-          </ol>
-        </section>
+            {triage && <p className="gm-triage">
+              {isStubModel(modelId ?? triage.modelId) && <span className="gm-chip gm-chip-warn">AI: stub</span>}
+              {" "}Triage · {triage.summaryEn} · confidence {Math.round(triage.confidence * 100)}%
+            </p>}
+          </section>
 
-        <TracePanel trace={c.trace} />
+          <section aria-labelledby="tl-h">
+            <h2 className="gm-label" id="tl-h">Timeline</h2>
+            <ol className="gm-timeline">
+              {c.timeline.items.map((e, i) => (
+                <li key={`${e.at}-${i}`}>
+                  <time dateTime={e.at}>{fmtTime(e.at)}</time>
+                  <div><strong>{e.action}</strong> <span className="gm-meta">by {e.actor}{e.reason ? ` · ${e.reason}` : ""}</span></div>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          <section aria-labelledby="sum-h">
+            <h2 className="gm-label" id="sum-h">Summary</h2>
+            <dl className="gm-case-facts">
+              <div><dt>Needs</dt><dd>{c.needs.length ? c.needs.map((n) => `${n.quantity}× ${n.item}`).join(", ") : "—"}</dd></div>
+              <div><dt>Place</dt><dd>{c.location?.landmark ?? c.location?.address ?? "—"}</dd></div>
+              <div><dt>Assigned</dt><dd>{c.assignment ? `${c.assignment.volunteerName}${c.assignment.etaS ? `, ETA ${Math.round(c.assignment.etaS / 60)} min` : ""}` : "Nobody yet"}</dd></div>
+              <div><dt>Medical flag</dt><dd>{c.medicalFlag ? "Yes" : "No"}</dd></div>
+              {c.flags.length > 0 && <div><dt>Flags</dt><dd>{c.flags.join(", ")}</dd></div>}
+            </dl>
+            {point && !compact && <MapView marker={point} height={160} label={`Location of ${c.shortRef}`}
+              pins={[{ id: c.id, kind: "case", lat: point.lat, lng: point.lng, color: URGENCY_COLOR[c.urgencyLevel], label: c.shortRef }]} />}
+          </section>
+        </div>
+
+        <div className="gm-detail-stack">
+          <OffersPanel offers={c.offers} />
+          <section className="gm-case-actions gm-block gm-block-purple" aria-labelledby="actions-h">
+            <h2 className="gm-label" id="actions-h">Coordinator actions</h2>
+            {onAssigned && (c.state === "DISPATCHING" || c.state === "ESCALATED") &&
+              <AssignPanel key={c.id} caseId={c.id} cityId={c.cityId} onAssigned={onAssigned} />}
+            <TracePanel trace={c.trace} />
+          </section>
+        </div>
       </div>
-    </>
+    </div>
   );
 }

@@ -14,7 +14,7 @@ const reasons: Record<string, string> = {
 const thresholds = [[35, "medium"], [55, "high"], [75, "critical"]] as const;
 
 export function Urgency({ breakdown }: { breakdown: ScoreBreakdown | null }) {
-  if (!breakdown) return <p className="gm-meta">Scoring after triage…</p>;
+  if (!breakdown) return <p className="gm-urgency gm-block gm-block-dark">Scoring after triage…</p>;
   const { score, level, levelReason, redFlags, apparentTemperatureC, weatherObservedAt } = breakdown;
   const updated = weatherObservedAt && new Date(weatherObservedAt).toLocaleTimeString("en-US", {
     hour: "numeric", minute: "2-digit", hour12: true,
@@ -22,7 +22,7 @@ export function Urgency({ breakdown }: { breakdown: ScoreBreakdown | null }) {
   return (
     <section className="gm-urgency gm-block gm-block-dark" aria-labelledby="urgency-h">
       <div className="gm-score-heading">
-        <h3 className="gm-label" id="urgency-h">Why this urgency</h3>
+        <h2 className="gm-label" id="urgency-h">Why this urgency</h2>
         <strong>{score}/100</strong>
         <UrgencyBadge level={level} />
       </div>

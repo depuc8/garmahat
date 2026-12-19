@@ -66,8 +66,8 @@ export function AssignPanel({ caseId, cityId, onAssigned }: {
   }
 
   return (
-    <section className="gm-panel gm-block gm-block-purple" aria-labelledby={headingId}>
-      <h2 id={headingId}>Assign manually</h2>
+    <section aria-labelledby={headingId}>
+      <h3 className="gm-label" id={headingId}>Assign manually</h3>
       <form className="gm-buttons" onSubmit={assign}>
         <label className="gm-label" htmlFor={volunteerInputId}>Volunteer</label>
         <select id={volunteerInputId} className="gm-input" value={volunteerId} required
