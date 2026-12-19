@@ -21,9 +21,23 @@ describe("simulator in mock mode", () => {
   it("renders all six phones with the fixed banner", async () => {
     render(<MemoryRouter><SimPage client={client()} /></MemoryRouter>);
     await waitFor(() => expect(screen.getAllByRole("region", { name: /Simulated phone:/ })).toHaveLength(6));
+    expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual([
+      "Deepak", "Spare reporter", "Aman", "Kabir", "Neha", "Shelter caretaker",
+    ]);
     expect(screen.getByRole("note")).toHaveTextContent(
       "Simulated phones. Messages enter the same AWS pipeline as WhatsApp (End User Messaging Social event format → SNS → SQS → Lambda).",
     );
+  });
+
+  it("puts riya before even an alphabetically earlier reporter", async () => {
+    const c = client();
+    const phones = await c.simPhones();
+    c.simPhones = async () => phones.map((p) => {
+      if (p.id === "sim-riya") return { ...p, id: "riya" };
+      return p.role === "reporter" ? { ...p, label: "Backup" } : p;
+    }).reverse();
+    render(<MemoryRouter><SimPage client={c} /></MemoryRouter>);
+    expect((await screen.findAllByRole("heading"))[0]).toHaveTextContent("Deepak");
   });
 
   it("hides zz-* test phones unless ?test=1", async () => {

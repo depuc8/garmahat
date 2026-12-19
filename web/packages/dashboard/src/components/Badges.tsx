@@ -9,4 +9,4 @@ export const OfferBadge = ({ state }: { state: OfferState }) =>
 
 export const fmtTime = (iso: string | null): string =>
   iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
-export const ageMin = (iso: string, now = Date.now()): number => Math.max(0, Math.round((now - Date.parse(iso)) / 60_000));
+export const ageMin = (iso: string, now = Date.now()): number => Math.max(0, Math.floor((now - Date.parse(iso)) / 60_000));

@@ -26,8 +26,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .gm-phone { width: 320px; height: 600px; display: flex; flex-direction: column; background: var(--panel);
   border: 6px solid #0a0c10; outline: 1px solid var(--line); border-radius: 28px; overflow: hidden; position: relative; }
 .gm-phone-full { width: 100%; max-width: 520px; height: calc(100dvh - 80px); margin: 8px auto; border-radius: 16px; }
-.gm-phone-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px;
+.gm-phone-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px;
   background: var(--panel-2); border-bottom: 1px solid var(--line); }
+.gm-phone-head .gm-meta, .gm-phone-head .gm-chip { white-space: nowrap; }
 .gm-phone-head h2 { margin: 0; font-size: 15px; }
 .gm-chip { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; padding: 2px 8px; border-radius: 99px;
   border: 1px solid var(--accent); color: var(--accent); }
