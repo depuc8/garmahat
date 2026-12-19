@@ -66,6 +66,14 @@ try {
   const sample = (body.match(/Sample data/gi) ?? []).length;
   const shortRefs = (body.match(/GM-\d{4}/g) ?? []).length;
   await page.screenshot({ path: `${shots}/ui-dashboard.png`, fullPage: true });
+  // Header menu, opened, for a visual check of its contents.
+  const menu = page.locator(".gm-menu > summary").first();
+  if (await menu.count()) {
+    await menu.click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${shots}/ui-menu.png`, clip: { x: 0, y: 0, width: 700, height: 320 } });
+    await menu.click();
+  }
   const errAlerts = await page.locator(".gm-error[role=alert]").count();
   // Globe view: zoom the operations map out and capture the night globe.
   const canvas = page.locator(".maplibregl-canvas").first();
