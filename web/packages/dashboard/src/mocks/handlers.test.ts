@@ -14,7 +14,7 @@ const client = () => new SimClient({ endpoint: "http://localhost/graphql", subsc
 describe("MSW sim mocks", () => {
   it("lists six phones, all with fake numbers", async () => {
     const phones = await client().simPhones();
-    expect(phones.map((p) => p.label)).toEqual(["Riya", "Aman", "Neha", "Kabir", "Shelter caretaker", "Spare reporter"]);
+    expect(phones.map((p) => p.label)).toEqual(["Deepak", "Aman", "Neha", "Kabir", "Shelter caretaker", "Spare reporter"]);
     for (const p of phones) expect(p.number).toMatch(/^\+91 00000 0\d{4}$/);
   });
 

@@ -39,7 +39,7 @@ describe("simulator in mock mode", () => {
 
   it("sends a text optimistically and shows the server echo once", async () => {
     render(<MemoryRouter><SimPage client={client()} /></MemoryRouter>);
-    const riya = await screen.findByRole("region", { name: "Simulated phone: Riya" });
+    const riya = await screen.findByRole("region", { name: "Simulated phone: Deepak" });
     await userEvent.type(within(riya).getByLabelText("Message"), "help{enter}");
     await waitFor(() => expect(riya.querySelectorAll('[data-kind="text"].gm-in')).toHaveLength(1));
     expect(riya.querySelector(".gm-pending")).toBeNull();
@@ -54,7 +54,7 @@ describe("simulator in mock mode", () => {
       return fetch(url, init);
     }) as typeof fetch;
     render(<MemoryRouter><SimPage client={new SimClient({ endpoint: "http://localhost/graphql", subscribe, fetchImpl })} /></MemoryRouter>);
-    const riya = await screen.findByRole("region", { name: "Simulated phone: Riya" });
+    const riya = await screen.findByRole("region", { name: "Simulated phone: Deepak" });
     const input = riya.querySelector('input[type=file][accept="image/*"]') as HTMLInputElement;
     await userEvent.upload(input, new File(["x"], "p.png", { type: "image/png" }), { applyAccept: false });
     await waitFor(() => expect(riya.querySelectorAll('[data-kind="image"].gm-in')).toHaveLength(1));
@@ -65,7 +65,7 @@ describe("simulator in mock mode", () => {
 describe("standalone simulator page", () => {
   it("has no dashboard nav, shows banner and an Open dashboard link in a new tab", async () => {
     render(<MemoryRouter><SimPage client={client()} /></MemoryRouter>);
-    await screen.findByRole("region", { name: "Simulated phone: Riya" });
+    await screen.findByRole("region", { name: "Simulated phone: Deepak" });
     expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
     expect(screen.getByRole("note")).toHaveTextContent("Simulated phones. Messages enter the same AWS pipeline");
     const link = screen.getByRole("link", { name: /Open dashboard/ });
