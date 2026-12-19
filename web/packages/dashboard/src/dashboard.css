@@ -132,8 +132,8 @@ a { color: var(--accent); }
 .gm-menu > summary { list-style: none; cursor: pointer; padding: 4px 10px; border-radius: 6px; background: var(--panel-2); color: var(--accent); user-select: none; }
 .gm-menu > summary::-webkit-details-marker { display: none; }
 .gm-menu > summary span { font-size: 11px; margin-left: 4px; opacity: .8; }
-.gm-menu-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; min-width: 240px; display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 32px #0008; }
+.gm-menu-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; min-width: 320px; display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 32px #0008; }
 .gm-header nav .gm-menu-pop a { display: block; padding: 6px 10px; }
 .gm-header nav .gm-menu-pop a:hover { background: var(--panel-2); }
 .gm-menu-pop .gm-chips { flex-direction: column; align-items: flex-start; gap: 4px; margin: 6px 4px 2px; padding: 8px 4px 2px; border-top: 1px solid var(--line); }
-.gm-menu-pop .gm-chip { font-size: 10px; }
+.gm-menu-pop .gm-chip { font-size: 10px; white-space: nowrap; }
