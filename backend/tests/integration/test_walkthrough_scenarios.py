@@ -113,6 +113,15 @@ def test_s2_prepares_race_and_sends_pin_then_text(
     assert "Priya (volunteer web view) and Aman (simulated phone)" in capsys.readouterr().out
 
 
+def test_s2_noreport_places_roster_without_sending(
+    stage: CaseRepository, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    monkeypatch.setenv("NOREPORT", "1")
+    assert main(["s2"], repo=stage, sender=unexpected_sender) == 0
+    assert duty_roster(stage).keys() == {"Aman", "Neha", "Kabir", "Priya"}
+    assert "Send the report from Riya's phone" in capsys.readouterr().out
+
+
 def test_s3_and_timers_restore_preserve_previous_config(
     stage: CaseRepository,
     messages: tuple[list[dict], Any],

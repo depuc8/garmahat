@@ -38,6 +38,7 @@ flowchart LR
   Worker --> Geo[Amazon Location Service routing]
   Worker --> Polly[Amazon Polly]
   SFN --> Transcribe[Amazon Transcribe]
+  Worker --> LLM[LlmClient: stub today\nAmazon Bedrock client built, access pending]
   Inbound --> Social[End User Messaging Social outbound]
   Inbound --> Dashboard[AppSync dashboard + volunteer APIs]
   DDB --> Dashboard

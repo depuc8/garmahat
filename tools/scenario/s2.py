@@ -16,9 +16,12 @@ POSITIONS = {
 }
 
 
+RACE_PROMPT = (
+    "Round 1 offers go to the two nearest: Priya (volunteer web view) and Aman (simulated phone). "
+    "Tap Accept on both at once; Neha and Kabir are standby for round 2."
+)
+
+
 def play(repo: CaseRepository, graphql: Graphql) -> str:
     send_report(repo, graphql, PIN, TEXT)
-    return (
-        "Round 1 offers go to the two nearest: Priya (volunteer web view) and Aman (simulated phone). "
-        "Tap Accept on both at once; Neha and Kabir are standby for round 2."
-    )
+    return RACE_PROMPT
