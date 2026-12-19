@@ -22,12 +22,38 @@ export interface MapPin {
   /** Status dot colour shown before the first detail line (e.g. green = beds free). */
   dot?: string;
   selected?: boolean;
+  /** Fades the pin (e.g. a volunteer who was not notified for the selected case). */
+  dim?: boolean;
+  /** Draws a coloured ring around the pin (e.g. a volunteer who got an offer). */
+  ring?: string;
   onSelect?: (id: string) => void;
+}
+
+/** A straight line between two points, drawn under the pins (e.g. case → offered volunteer). */
+export interface MapLine {
+  id: string;
+  from: { lat: number; lng: number };
+  to: { lat: number; lng: number };
+  color: string;
+  dashed?: boolean;
+}
+
+const LINES = "gm-lines";
+function lineData(lines: MapLine[]) {
+  return {
+    type: "FeatureCollection" as const,
+    features: lines.map((l) => ({
+      type: "Feature" as const,
+      properties: { color: l.color, dashed: l.dashed ? 1 : 0 },
+      geometry: { type: "LineString" as const, coordinates: [[l.from.lng, l.from.lat], [l.to.lng, l.to.lat]] },
+    })),
+  };
 }
 
 export interface MapViewProps {
   /** Many-pin mode used by the dashboard (cases, volunteers, shelters). */
   pins?: MapPin[];
+  lines?: MapLine[];
   marker?: { lat: number; lng: number };
   /** When set, the map is interactive: clicking picks a point (clamped to Patna). */
   onPick?: (p: { lat: number; lng: number }) => void;
@@ -76,7 +102,7 @@ function addNightGlobe(map: LibreMap) {
 
 type MarkerLike = { remove: () => unknown };
 
-export function MapView({ marker, pins, onPick, height = 120, label = "Map" }: MapViewProps) {
+export function MapView({ marker, pins, lines, onPick, height = 120, label = "Map" }: MapViewProps) {
   const el = useRef<HTMLDivElement>(null);
   const pickRef = useRef(onPick);
   useEffect(() => { pickRef.current = onPick; });
@@ -86,6 +112,8 @@ export function MapView({ marker, pins, onPick, height = 120, label = "Map" }: M
   const initial = useRef(marker);
   const pinsRef = useRef(pins);
   const syncRef = useRef<() => void>(() => {});
+  const linesRef = useRef(lines);
+  const syncLinesRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     let cancelled = false;
@@ -116,6 +144,19 @@ export function MapView({ marker, pins, onPick, height = 120, label = "Map" }: M
           attributionControl: { compact: true },
         });
         if (manyPins) map.once("style.load", () => addNightGlobe(map));
+        if (manyPins) {
+          map.once("load", () => {
+            map.addSource(LINES, { type: "geojson", data: lineData(linesRef.current ?? []) });
+            map.addLayer({ id: `${LINES}-solid`, type: "line", source: LINES, filter: ["==", ["get", "dashed"], 0],
+              paint: { "line-color": ["get", "color"], "line-width": 3, "line-opacity": 0.9 } });
+            map.addLayer({ id: `${LINES}-dashed`, type: "line", source: LINES, filter: ["==", ["get", "dashed"], 1],
+              paint: { "line-color": ["get", "color"], "line-width": 3, "line-opacity": 0.9, "line-dasharray": [2, 1.5] } });
+            syncLinesRef.current = () => {
+              const src = map.getSource(LINES) as { setData?: (d: unknown) => void } | undefined;
+              src?.setData?.(lineData(linesRef.current ?? []));
+            };
+          });
+        }
         let fitted = false;
         const mk = new maplibregl.Marker({ color: "#8b9cff" });
         markerRef.current = mk;
@@ -133,8 +174,9 @@ export function MapView({ marker, pins, onPick, height = 120, label = "Map" }: M
           drawn = all.map((p) => {
             const node = document.createElement("button");
             node.type = "button";
-            node.className = `gm-pin gm-pin-${p.kind}${p.selected ? " gm-pin-selected" : ""}`;
+            node.className = `gm-pin gm-pin-${p.kind}${p.selected ? " gm-pin-selected" : ""}${p.dim ? " gm-pin-dim" : ""}`;
             node.style.background = p.color;
+            if (p.ring) node.style.boxShadow = `0 0 0 3px ${p.ring}, 0 0 12px 2px ${p.ring}`;
             node.setAttribute("aria-label", p.details?.length ? `${p.label}. ${p.details.join(". ")}` : p.label);
             node.addEventListener("click", (ev) => { ev.stopPropagation(); p.onSelect?.(p.id); });
             // Hover/focus card built with textContent only (no HTML from data).
@@ -177,7 +219,7 @@ export function MapView({ marker, pins, onPick, height = 120, label = "Map" }: M
             pickRef.current?.(p);
           });
         }
-        cleanup = () => { syncRef.current = () => {}; map.remove(); };
+        cleanup = () => { syncRef.current = () => {}; syncLinesRef.current = () => {}; map.remove(); };
       } catch {
         // WebGL or network unavailable: the static fallback text stays visible.
       }
@@ -192,6 +234,11 @@ export function MapView({ marker, pins, onPick, height = 120, label = "Map" }: M
     pinsRef.current = pins;
     syncRef.current();
   }, [pins]);
+
+  useEffect(() => {
+    linesRef.current = lines;
+    syncLinesRef.current();
+  }, [lines]);
 
   return (
     <div

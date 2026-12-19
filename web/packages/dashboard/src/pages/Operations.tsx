@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { useInlineError, type LayoutContext } from "../components/Layout";
 import { CaseBody, useCase } from "./CaseDetail";
-import { MapView, URGENCY_COLOR, isEscalated, sortQueue, type CaseSummary, type MapPin, type MapSnapshot, type Shelter, type Volunteer } from "@garmahat/shared";
+import { MapView, OFFER_STATE_LABEL, URGENCY_COLOR, isEscalated, sortQueue, type CaseSummary, type MapLine, type MapPin, type MapSnapshot, type Shelter, type Volunteer } from "@garmahat/shared";
 import { dashClient } from "../client";
 import { playEscalationSound, useSnapshot } from "../hooks";
 import { IssueLinkButton } from "../components/IssueLink";
 import { StateBadge, UrgencyBadge, ageMin } from "../components/Badges";
+import { OFFER_LINE_COLOR, latestOffers, offerLines } from "./offerOverlay";
 
 const levels = ["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const;
 
@@ -63,8 +64,8 @@ export function Overview({ snapshot }: { snapshot: MapSnapshot }) {
   );
 }
 
-function DetailPanel({ id, modelId }: { id: string; modelId: string | undefined }) {
-  const { data, error, loading } = useCase(id);
+function DetailPanel({ detail, modelId }: { detail: ReturnType<typeof useCase>; modelId: string | undefined }) {
+  const { data, error, loading } = detail;
   const shown = useInlineError(error);
   return (
     <section className="gm-panel gm-detail-panel" aria-label="Case detail" tabIndex={-1}>
@@ -148,6 +149,14 @@ export function OperationsPage() {
   const shownError = useInlineError(error);
   const [selected, setSelected] = useState<string | null>(null);
   const queue = useMemo(() => sortQueue(data?.cases ?? []), [data]);
+  const detail = useCase(selected ?? undefined);
+  const chosen = detail.data;
+  const offered = useMemo(() => latestOffers(chosen?.offers ?? []), [chosen]);
+  const selectedPoint = queue.find((c) => c.id === selected)?.point ?? null;
+  const lines = useMemo<MapLine[]>(
+    () => (chosen ? offerLines(selectedPoint, offered, data?.volunteers ?? []) : []),
+    [chosen, selectedPoint, offered, data],
+  );
   const pins = useMemo<MapPin[]>(() => {
     if (!data) return [];
     const cases = queue.flatMap((c): MapPin[] => c.point ? [{
@@ -161,18 +170,27 @@ export function OperationsPage() {
         `Reported ${hm(c.createdAt)}${c.medicalFlag ? " · medical flag" : ""}`,
       ], selected: c.id === selected, onSelect: setSelected,
     }] : []);
-    const vols = data.volunteers.flatMap((v): MapPin[] => v.position && v.onDuty ? [{
-      id: v.id, kind: "volunteer", lat: v.position.lat, lng: v.position.lng,
+    const vols = data.volunteers.flatMap((v): MapPin[] => {
+      if (!v.position || !v.onDuty) return [];
+      // With a case selected: ring the volunteers who got an offer, fade the ones who were not notified.
+      const offer = chosen ? offered.get(v.id) : undefined;
+      const note = !chosen ? [] : offer
+        ? [`${OFFER_STATE_LABEL[offer.state]} · round ${offer.round} for ${chosen.shortRef}`]
+        : [`Not notified for ${chosen.shortRef}`];
+      return [{
+      id: v.id, kind: "volunteer", dim: chosen !== null && !offer, ring: offer ? OFFER_LINE_COLOR[offer.state] : undefined, lat: v.position.lat, lng: v.position.lng,
       color: v.status === "FREE" ? "#4fd18b" : v.status === "STALE" ? "#6b7280" : "#8b9cff", label: `Volunteer ${v.name}, ${v.status.toLowerCase()}`,
       title: `${v.name} · volunteer`,
       dot: v.status === "FREE" ? "#3DDC84" : v.status === "STALE" ? "#8A8983" : "#9B76FF",
       details: [
+        ...note,
         `${v.status.toLowerCase()} · ${v.travelMode.toLowerCase().replaceAll("_", " ")}`,
         `Bag: ${v.bag.length ? v.bag.map((b) => `${b.quantity} ${plural(b.item.replaceAll("_", " "), b.quantity)}`).join(", ") : "empty"}`,
         ...(v.positionAt ? [`Position ${hm(v.positionAt)}`] : []),
         `${v.assignmentsTonight} ${v.assignmentsTonight === 1 ? "case" : "cases"} tonight`,
       ],
-    }] : []);
+    }];
+    });
     const shelters = data.shelters.flatMap((s): MapPin[] => s.active ? [{
       id: s.id, kind: "shelter", lat: s.point.lat, lng: s.point.lng, color: "#8b9cff",
       label: `Shelter ${s.name}, ${s.freeBeds === null ? "beds unknown" : `${s.freeBeds} beds free`}`,
@@ -186,19 +204,22 @@ export function OperationsPage() {
       ],
     }] : []);
     return [...cases, ...vols, ...shelters];
-  }, [data, queue, selected]);
+  }, [data, queue, selected, chosen, offered]);
   const firstNormal = queue.findIndex((c) => !isEscalated(c));
   const escalatedCount = firstNormal === -1 ? queue.length : firstNormal;
 
   return (
     <main className="gm-ops">
       <section className="gm-mapcol" aria-label="Live map">
-        <MapView pins={pins} height="100%" label="Live map of cases, volunteers and shelters" />
+        <MapView pins={pins} lines={lines} height="100%" label="Live map of cases, volunteers and shelters" />
         <p className="gm-legend gm-meta">
           Pins: {levels.map((l) => (
             <span key={l}><i className="gm-swatch" style={{ background: URGENCY_COLOR[l] }} />{l.toLowerCase()} </span>
           ))}
           · Dots: volunteers · Squares: shelters
+          {chosen && <> · Lines: <i className="gm-swatch" style={{ background: OFFER_LINE_COLOR.PENDING }} />offered{" "}
+            <i className="gm-swatch" style={{ background: OFFER_LINE_COLOR.ACCEPTED }} />accepted{" "}
+            <i className="gm-swatch" style={{ background: OFFER_LINE_COLOR.LOST_RACE }} />lost or passed · faded: not notified</>}
         </p>
       </section>
       <aside className="gm-side">
@@ -222,7 +243,7 @@ export function OperationsPage() {
         {data && <VolunteersPanel volunteers={data.volunteers} />}
         {data && <SheltersPanel shelters={data.shelters} />}
       </aside>
-      {selected ? <DetailPanel id={selected} modelId={status?.modelId} /> : data && <Overview snapshot={data} />}
+      {selected ? <DetailPanel detail={detail} modelId={status?.modelId} /> : data && <Overview snapshot={data} />}
     </main>
   );
 }

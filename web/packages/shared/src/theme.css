@@ -131,6 +131,7 @@ h1 .gm-meta, h2 .gm-meta, h3 .gm-meta { letter-spacing: 0; margin-left: .3em; fo
 .gm-pin-volunteer { width: 12px; height: 12px; border-radius: 50%; border-color: var(--paper); }
 .gm-pin-shelter { width: 14px; height: 14px; border-radius: 3px; }
 .gm-pin-selected { outline: 3px solid #fff; outline-offset: 2px; }
+.gm-pin-dim { opacity: 0.3; }
 .gm-pending { opacity: .95; }
 
 /* Map hover cards (pins on the live map): a small soft-black dropdown under the pin. */
