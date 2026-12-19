@@ -360,6 +360,8 @@ class Conversations:
                         "minutes": minutes(route.seconds),
                     },
                 )
+        if chat:
+            self._tell(vid, row["offerId"], "outcome_recorded")
         self._signal(cid, row["offerId"] + ":resolved")
         self._report(meta, row, "closed")
         return case_view(meta)

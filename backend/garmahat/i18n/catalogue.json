@@ -352,6 +352,12 @@
     "hi-Latn": "Case abhi khula hai. Web par rain basere ya samaan ki jaankari bharein, ya coordinator se baat karein.",
     "hi-Deva": "मामला अभी खुला है। वेब पर रैन बसेरे या सामान की जानकारी भरें या समन्वयक से बात करें।"
   },
+  "volunteer.outcome_recorded": {
+    "kind": "text", "buttons": [], "vars": ["case_id"],
+    "en": "Thank you! Case {case_id} is closed. You are free for the next request.",
+    "hi-Latn": "Shukriya! Case {case_id} band ho gaya. Aap agli request ke liye free hain.",
+    "hi-Deva": "धन्यवाद! मामला {case_id} बंद हो गया। आप अगली मदद के लिए खाली हैं।"
+  },
   "volunteer.outcome": {
     "en": "What happened on case {case_id}?",
     "hi-Latn": "Case {case_id} mein kya hua?",
