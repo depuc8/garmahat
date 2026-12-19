@@ -22,8 +22,8 @@ const EXT = { target: "_blank", rel: "noopener noreferrer" } as const;
 export function TracePanel({ trace }: { trace: CaseTrace | null | undefined }) {
   const rows = triageRows(trace?.triageRecord ?? null);
   return (
-    <section className="gm-panel" aria-labelledby="trace-h">
-      <h2 id="trace-h" className="gm-sr-only">Case trace</h2>
+    <section aria-labelledby="trace-h">
+      <h3 id="trace-h" className="gm-sr-only">Case trace</h3>
       <details className="gm-trace">
         <summary>Case trace</summary>
         {!trace ? <p className="gm-empty">Trace not available yet.</p> : (

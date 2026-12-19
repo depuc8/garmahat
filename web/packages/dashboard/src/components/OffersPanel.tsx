@@ -69,27 +69,28 @@ export function OffersPanel({ offers }: { offers: Offer[] }) {
   const captions = raceCaptions(offers);
 
   return (
-    <section className="gm-panel gm-offers" aria-labelledby="off-h">
-      <h2 id="off-h">Offers</h2>
+    <section className="gm-block gm-block-dark gm-offers" aria-labelledby="off-h">
+      <h2 className="gm-label" id="off-h">Offers</h2>
       <div className="gm-sr-only" aria-live="polite" role="status">{announce}</div>
       {offers.length === 0 ? <p className="gm-empty">No offers sent yet.</p> : (
-        <table className="gm-table">
-          <thead>
-            <tr>
-              <th scope="col">Volunteer</th><th scope="col">Rank</th><th scope="col">Travel</th><th scope="col">State</th>
-              <th scope="col">Sent → responded</th>
-            </tr>
+        <table className="gm-offer-list">
+          <thead className="gm-sr-only">
+            <tr><th scope="col">Rank</th><th scope="col">Volunteer, travel and response</th><th scope="col">State</th></tr>
           </thead>
           {rounds.map((round) => (
             <tbody key={round}>
-              <tr className="gm-round-row"><th scope="rowgroup" colSpan={5}>Round {round}</th></tr>
+              <tr className="gm-round-row"><th scope="rowgroup" colSpan={3} className="gm-label">Round {round}</th></tr>
               {offers.filter((o) => o.round === round).sort((a, b) => a.rank - b.rank).map((o) => {
                 const pairs = reasonPairs(o.rankingReasons);
                 const resp = respondedAfter(o);
                 return (
                   <tr key={o.id}>
+                    <td className="gm-rank">{String(o.rank).padStart(2, "0")}</td>
                     <th scope="row">
                       {o.volunteerName}
+                      <div className="gm-offer-meta">
+                        <span>{travelLabel(o)}</span> · {fmtTime(o.sentAt)} → <span>{resp ?? (o.state === "PENDING" ? "waiting" : "—")}</span>
+                      </div>
                       {pairs.length > 0 && (
                         <details className="gm-why">
                           <summary>Why this order</summary>
@@ -97,10 +98,7 @@ export function OffersPanel({ offers }: { offers: Offer[] }) {
                         </details>
                       )}
                     </th>
-                    <td>{o.rank}</td>
-                    <td>{travelLabel(o)}</td>
                     <td><Chip o={o} flash={flashed.has(o.id)} />{o.passReason ? <span className="gm-meta"> {o.passReason.toLowerCase().replace("_", " ")}</span> : null}</td>
-                    <td>{fmtTime(o.sentAt)} → <span className="gm-resp">{resp ?? (o.state === "PENDING" ? "waiting" : "—")}</span></td>
                   </tr>
                 );
               })}
