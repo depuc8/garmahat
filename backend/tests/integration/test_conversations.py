@@ -200,6 +200,8 @@ def test_outcome_list_and_taps(chat: Any, world: World) -> None:
     assert api("aman", "activeCase") is None
     assert signals == ["ASSIGNED", "ON_SITE", "RESOLVED"]
     assert len(messages("riya")) == 3 and "closed" in messages("riya")[-1]["text"]
+    thanks = [m for m in messages("aman") if "next request" in (m.get("text") or "")]
+    assert len(thanks) == 1
     vol = world.volunteer_item(ids["aman"])
     assert vol["bag"] == {"blanket": 0} and vol["activeCount"] == 0
     assert "activeCaseId" not in vol

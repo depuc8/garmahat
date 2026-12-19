@@ -341,3 +341,13 @@ class OpsReset:
                 else:
                     raise RuntimeError("simulator messages not deleted; run the reset again")
             self.counts["simMessagesDeleted"] += len(keys)
+            # Inbound text re-detects the language; restore the seeded one for the next take.
+            if language := phone.get("language"):
+                self.repo.client.update_item(
+                    TableName=self.repo.table,
+                    Key=encode({"PK": f"SIMPHONE#{pid}", "SK": "META"}),
+                    UpdateExpression="SET #lang = :lang",
+                    ConditionExpression="attribute_exists(PK)",
+                    ExpressionAttributeNames={"#lang": "language"},
+                    ExpressionAttributeValues=encode({":lang": language}),
+                )
