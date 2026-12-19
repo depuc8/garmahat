@@ -24,7 +24,6 @@ a { color: var(--accent); }
 .gm-side-right > .gm-detail-panel { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .gm-side-right > .gm-shelters { flex: 0 1 auto; max-height: 42%; min-height: 140px; overflow-y: auto; }
 .gm-detail-panel { min-height: 0; overflow-y: auto; }
-.gm-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .gm-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
 .gm-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
 .gm-panel { padding: 12px; min-width: 0; overflow-wrap: break-word; }
@@ -175,3 +174,26 @@ a { color: var(--accent); }
 .gm-menu-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; min-width: 220px; display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 32px #0008; }
 .gm-header nav .gm-menu-pop a { display: block; padding: 6px 10px; }
 .gm-header nav .gm-menu-pop a:hover { background: var(--panel-2); }
+
+/* Floating map legend: bottom-left over the map, fades away on the globe view. */
+.gm-mapcol { position: relative; }
+.gm-maplegend { position: absolute; left: 12px; bottom: 12px; z-index: 5; width: 188px; color: var(--paper);
+  background: #121214cc; border: 1px solid #ffffff1a; border-radius: 10px; backdrop-filter: blur(8px);
+  box-shadow: 0 6px 24px #0008; font-size: 12px; transition: opacity .6s ease, transform .6s ease; }
+.gm-maplegend:not([data-open]) { width: auto; }
+.gm-map[data-far] ~ .gm-maplegend { opacity: 0; transform: translateY(8px); pointer-events: none; }
+.gm-maplegend-head { all: unset; box-sizing: border-box; width: 100%; display: flex; justify-content: space-between; gap: 12px;
+  padding: 7px 10px; cursor: pointer; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.gm-maplegend-head:focus-visible { outline: 2px solid var(--accent); border-radius: 10px; }
+.gm-maplegend-body { padding: 0 10px 9px; border-top: 1px solid #ffffff12; }
+.gm-maplegend h3 { margin: 8px 0 4px; font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #8A8983; }
+.gm-maplegend ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
+.gm-maplegend li { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.gm-maplegend li:has(.gm-key-volunteer), .gm-maplegend li.gm-key-note { grid-column: 1 / -1; }
+.gm-key { flex: none; display: inline-block; border: 1.5px solid var(--ink); }
+.gm-key-case { width: 11px; height: 11px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
+.gm-key-volunteer { width: 9px; height: 9px; border-radius: 50%; border-color: var(--paper); }
+.gm-key-shelter { width: 10px; height: 10px; border-radius: 2px; }
+.gm-key-line { width: 16px; height: 0; border: 0; border-top: 3px solid; }
+.gm-key-note { color: var(--muted); font-size: 11px; }
+@media (max-width: 1000px) { .gm-maplegend { bottom: 8px; left: 8px; } }

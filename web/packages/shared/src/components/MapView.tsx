@@ -114,6 +114,9 @@ function addNightGlobe(map: LibreMap) {
   map.once("remove", () => container.style.removeProperty("background"));
 }
 
+/** Below this zoom the dashboard map counts as "far" (globe view). */
+export const FAR_ZOOM = 6;
+
 type MarkerLike = { remove: () => unknown };
 
 export function MapView({ marker, pins, lines, onPick, height = 120, label = "Map", shortcuts = false }: MapViewProps) {
@@ -158,6 +161,12 @@ export function MapView({ marker, pins, lines, onPick, height = 120, label = "Ma
           attributionControl: { compact: true },
         });
         if (manyPins) map.once("style.load", () => addNightGlobe(map));
+        if (manyPins) {
+          // Overlays such as the map legend fade out while the camera shows the whole globe.
+          const far = () => map.getContainer().toggleAttribute("data-far", map.getZoom() < FAR_ZOOM);
+          map.on("zoom", far);
+          far();
+        }
         if (manyPins) {
           map.once("load", () => {
             map.addSource(LINES, { type: "geojson", data: lineData(linesRef.current ?? []) });

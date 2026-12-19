@@ -7,6 +7,7 @@ import { dashClient } from "../client";
 import { playEscalationSound, useSnapshot } from "../hooks";
 import { IssueLinkButton } from "../components/IssueLink";
 import { StateBadge, UrgencyBadge, ageMin } from "../components/Badges";
+import { MapLegend, SHELTER_PIN, VOLUNTEER_PIN } from "./MapLegend";
 import { OFFER_LINE_COLOR, latestOffers, offerLines } from "./offerOverlay";
 
 const levels = ["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const;
@@ -179,7 +180,7 @@ export function OperationsPage() {
         : [`Not notified for ${chosen.shortRef}`];
       return [{
       id: v.id, kind: "volunteer", dim: chosen !== null && !offer, ring: offer ? OFFER_LINE_COLOR[offer.state] : undefined, lat: v.position.lat, lng: v.position.lng,
-      color: v.status === "FREE" ? "#4fd18b" : v.status === "STALE" ? "#6b7280" : "#8b9cff", label: `Volunteer ${v.name}, ${v.status.toLowerCase()}`,
+      color: v.status === "FREE" ? VOLUNTEER_PIN.FREE : v.status === "STALE" ? VOLUNTEER_PIN.STALE : VOLUNTEER_PIN.BUSY, label: `Volunteer ${v.name}, ${v.status.toLowerCase()}`,
       title: `${v.name} · volunteer`,
       dot: v.status === "FREE" ? "#3DDC84" : v.status === "STALE" ? "#8A8983" : "#9B76FF",
       details: [
@@ -192,7 +193,7 @@ export function OperationsPage() {
     }];
     });
     const shelters = data.shelters.flatMap((s): MapPin[] => s.active ? [{
-      id: s.id, kind: "shelter", lat: s.point.lat, lng: s.point.lng, color: "#8b9cff",
+      id: s.id, kind: "shelter", lat: s.point.lat, lng: s.point.lng, color: SHELTER_PIN,
       label: `Shelter ${s.name}, ${s.freeBeds === null ? "beds unknown" : `${s.freeBeds} beds free`}`,
       title: s.name,
       dot: s.freeBeds === null ? "#8A8983" : s.freeBeds === 0 ? "#FF5C4D" : s.freeBeds < 5 ? "#F2B33D" : "#3DDC84",
@@ -212,15 +213,7 @@ export function OperationsPage() {
     <main className="gm-ops">
       <section className="gm-mapcol" aria-label="Live map">
         <MapView pins={pins} lines={lines} height="100%" label="Live map of cases, volunteers and shelters" shortcuts />
-        <p className="gm-legend gm-meta">
-          Pins: {levels.map((l) => (
-            <span key={l}><i className="gm-swatch" style={{ background: URGENCY_COLOR[l] }} />{l.toLowerCase()} </span>
-          ))}
-          · Dots: volunteers · Squares: shelters
-          {chosen && <> · Lines: <i className="gm-swatch" style={{ background: OFFER_LINE_COLOR.PENDING }} />offered{" "}
-            <i className="gm-swatch" style={{ background: OFFER_LINE_COLOR.ACCEPTED }} />accepted{" "}
-            <i className="gm-swatch" style={{ background: OFFER_LINE_COLOR.LOST_RACE }} />lost or passed · faded: not notified</>}
-        </p>
+        <MapLegend showLines={Boolean(chosen)} />
       </section>
       <aside className="gm-side gm-side-mid">
         <p className="gm-sr" role="status">{announce}</p>
