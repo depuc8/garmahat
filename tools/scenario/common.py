@@ -19,6 +19,8 @@ from garmahat.services.case import stamp
 CITY = "patna"
 RESET_HINT = "run make walkthrough-reset first"
 Point = tuple[float, float]
+# A roster entry: (lat, lng) or (lat, lng, travel mode) such as "TWO_WHEELER".
+Place = tuple[float, float] | tuple[float, float, str]
 
 
 class ScenarioError(Exception):
@@ -84,7 +86,7 @@ def config_writes(
     ]
 
 
-def volunteer_writes(repo: CaseRepository, positions: dict[str, Point]) -> list[dict]:
+def volunteer_writes(repo: CaseRepository, positions: dict[str, Place]) -> list[dict]:
     roster = [
         row
         for row in scan(
@@ -100,7 +102,8 @@ def volunteer_writes(repo: CaseRepository, positions: dict[str, Point]) -> list[
             if row.get("simulated")
             and (
                 (row.get("channel") == "sim" and row.get("simPhoneId") == name)
-                or (name == "priya" and row.get("channel") == "web" and row.get("name") == "Priya")
+                # Web-view volunteers (Priya and the extra on-duty crowd) are matched by name.
+                or (row.get("channel") == "web" and str(row.get("name", "")).lower() == name)
             )
         ]
         if len(matches) != 1:
@@ -121,9 +124,12 @@ def volunteer_writes(repo: CaseRepository, positions: dict[str, Point]) -> list[
     return writes
 
 
-def prepare_volunteer(repo: CaseRepository, vol: dict, point: Point | None, at: str) -> list[dict]:
+def prepare_volunteer(repo: CaseRepository, vol: dict, place: Place | None, at: str) -> list[dict]:
+    point: Point | None = (place[0], place[1]) if place is not None else None
     # Compare the same state that duty changes, bag updates and claims can modify.
     fields: dict[str, Any] = {"onDuty": point is not None}
+    if place is not None and len(place) == 3:
+        fields["travelMode"] = place[2]
     removes = ["GSI2PK", "GSI2SK"]
     guarded = ["version", "onDuty"]
     ledger = []

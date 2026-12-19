@@ -96,14 +96,21 @@ def test_s2_prepares_race_and_sends_pin_then_text(
     sent, sender = messages
     assert main(["s2"], repo=stage, sender=sender) == 0
     roster = duty_roster(stage)
-    assert roster.keys() == {"Aman", "Neha", "Kabir", "Priya"}
+    assert roster.keys() == {name.title() for name in s2.POSITIONS}
     pin = dict(zip(("lat", "lng"), s2.PIN, strict=True))
     for name, vol in roster.items():
-        assert distance(pin, vol["lastPos"]) <= 1500
+        lat, lng, mode = s2.POSITIONS[name.lower()]
+        assert distance({"lat": lat, "lng": lng}, vol["lastPos"]) < 1
+        assert vol["travelMode"] == mode
         assert vol["bag"] == SEED_BAG and vol["activeCount"] == 0
         assert vol["GSI2PK"] == "ONDUTY#patna"
         assert vol["lastPosAt"] == "2026-12-17T00:00:00.000000Z"
-        assert vol["channel"] == ("web" if name == "Priya" else "sim")
+        assert vol["channel"] == ("sim" if name in ("Aman", "Neha", "Kabir") else "web")
+    # Round 1 pair: Priya walking close by, Aman further out on a two-wheeler.
+    assert distance(pin, roster["Priya"]["lastPos"]) <= 300
+    assert 1000 <= distance(pin, roster["Aman"]["lastPos"]) <= 1500
+    # The far crowd stays on the map but outside a 4 km, 25 minute round 1.
+    assert distance(pin, roster["Dev"]["lastPos"]) > 4000
     assert [(msg["phoneId"], msg["kind"]) for msg in sent] == [
         ("riya", "location"),
         ("riya", "text"),
@@ -118,7 +125,7 @@ def test_s2_noreport_places_roster_without_sending(
 ) -> None:
     monkeypatch.setenv("NOREPORT", "1")
     assert main(["s2"], repo=stage, sender=unexpected_sender) == 0
-    assert duty_roster(stage).keys() == {"Aman", "Neha", "Kabir", "Priya"}
+    assert duty_roster(stage).keys() == {name.title() for name in s2.POSITIONS}
     assert "Send the report from Deepak's phone" in capsys.readouterr().out
 
 
