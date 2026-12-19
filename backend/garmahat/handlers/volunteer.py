@@ -6,6 +6,7 @@ import boto3
 from garmahat.contracts import InboundMessage
 from garmahat.services import caretaker, messenger, parties, workflow
 from garmahat.services.conversations import OFFER_ID, REASONS, Conversations
+from garmahat.services.offers import AssignmentError
 
 OUTCOME_CODES = {
     row["id"].split("|")[-1] for row in messenger.CATALOGUE["volunteer.outcome"]["rows"]
@@ -62,6 +63,22 @@ def resolve(service: Conversations, event: dict) -> Any:
         raise PermissionError
     args = event["arguments"]
     match event["info"]["fieldName"]:
+        case "assignCase":
+            identity = event["identity"]
+            if not {"admin", "coordinator"}.intersection(identity.get("groups") or []):
+                raise PermissionError
+            try:
+                claim = service.offers.assign_manual(
+                    args["caseId"],
+                    args["volunteerId"],
+                    args["reason"],
+                    identity.get("sub") or vid,
+                    event["requestId"],
+                )
+            except AssignmentError as exc:
+                return {"error": str(exc)}
+            service.finish_claim(claim)
+            return {"caseId": claim.case_id}
         case "promptBeds":
             if not {"admin", "coordinator", "staff"}.intersection(
                 event["identity"].get("groups") or []

@@ -4,7 +4,7 @@ import json
 import os
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 import boto3
@@ -12,7 +12,7 @@ from botocore.config import Config
 from pydantic.alias_generators import to_camel
 
 from garmahat.adapters.dynamo import CaseRepository, encode
-from garmahat.contracts import Offer
+from garmahat.contracts import Offer, Ranking
 from garmahat.domain.entities import Case
 from garmahat.services.case import stamp
 from garmahat.services.ranking import (
@@ -101,6 +101,65 @@ def nearest(
     return []
 
 
+def offer_fields(offer: Offer, volunteer: dict) -> dict:
+    fields = {to_camel(k): v for k, v in offer.model_dump(exclude_none=True).items()}
+    fields.update(sentAt=stamp(offer.sent_at), expiresAt=stamp(offer.expires_at))
+    fields["ranking"] = {to_camel(k): v for k, v in fields["ranking"].items()}
+    fields["ranking"]["stockFit"] = Decimal(str(offer.ranking.stock_fit))
+    # First name only, for the dashboard's offers panel (no phone, no surname).
+    if full := str(volunteer.get("name") or "").split():
+        fields["volunteerName"] = full[0]
+    return fields
+
+
+def manual_offer(case: dict, vol: dict, now: datetime) -> dict:
+    """Estimate travel without applying automatic eligibility, radius or skip filters."""
+    cid, epoch, vid = case["caseId"], case["dispatchEpoch"], vol["volunteerId"]
+    mode = vol.get("travelMode", "walking").lower()
+    point = (case.get("location") or {}).get("point")
+    # Use the dispatch travel budget when neither a route nor a position is available.
+    seconds, meters, age = int(case.get("maxTravelS", 1500)), None, 0
+    if point and vol.get("lastPos"):
+        matrix = StraightLineMatrix(settings()["speedsMps"])
+        route = matrix.routes(mode, [vol["lastPos"]], point)[0]
+        seconds, meters = route.seconds, route.meters
+        if vol.get("lastPosAt"):
+            age = max(0, int((now - datetime.fromisoformat(vol["lastPosAt"])).total_seconds()))
+    required = stock_required(Case.model_validate(case).needs)
+    bag = vol.get("bag", {})
+    covered = sum(min(bag.get(k, 0), qty) for k, qty in required.items())
+    ranking = Ranking(
+        travel_time_s=seconds,
+        distance_m=meters,
+        travel_mode=mode,
+        time_source="straight_line_fallback",
+        position_age_s=age,
+        stale_penalty_s=0,
+        effective_time_s=seconds,
+        assignments_tonight=vol.get("tonightCount", 0),
+        stock_fit=covered / sum(required.values()) if required else 1,
+        items_covered=sorted(k for k in required if bag.get(k, 0)),
+        escalated=case["state"] == "ESCALATED",
+    )
+    offer = Offer(
+        offer_id=f"{cid}.{epoch}.0.{vid}",
+        case_id=cid,
+        short_ref=case["shortRef"],
+        city_id=case["cityId"],
+        volunteer_id=vid,
+        dispatch_epoch=epoch,
+        round=0,
+        kind="manual",
+        state="PENDING",
+        rank=0,
+        ranking=ranking,
+        sent_at=now,
+        expires_at=now + timedelta(seconds=60),
+        mode="real",
+    )
+    return offer_fields(offer, vol)
+
+
 def offer_round(repo: CaseRepository, case: Case, meta: dict) -> None:
     plan = next_round(meta, settings())
     candidates = nearest(repo, case, meta)
@@ -125,14 +184,7 @@ def offer_round(repo: CaseRepository, case: Case, meta: dict) -> None:
             expires_at=expires,
             mode=case.mode,
         )
-        fields = {to_camel(k): v for k, v in offer.model_dump(exclude_none=True).items()}
-        fields.update(sentAt=stamp(now), expiresAt=stamp(expires))
-        fields["ranking"] = {to_camel(k): v for k, v in fields["ranking"].items()}
-        fields["ranking"]["stockFit"] = Decimal(str(ranking.stock_fit))
-        # First name only, for the dashboard's offers panel (no phone, no surname).
-        full = str((repo.read_item(f"VOL#{vid}") or {}).get("name") or "").split()
-        if full:
-            fields["volunteerName"] = full[0]
+        fields = offer_fields(offer, repo.read_item(f"VOL#{vid}"))
         guard = "cityId = :city AND onDuty = :yes AND activeCount < maxActive"
         values = {":city": case.city_id, ":yes": True}
         names = {}

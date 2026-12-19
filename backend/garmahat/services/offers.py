@@ -21,6 +21,7 @@ from garmahat.adapters.dynamo import CaseRepository, encode
 from garmahat.contracts.claim import Actor
 from garmahat.domain.offer_transitions import can_transition
 from garmahat.services.case import stamp
+from garmahat.services.dispatch import manual_offer
 from garmahat.services.shelters import assignment_fields
 
 log = logging.getLogger("garmahat.offers")
@@ -51,6 +52,17 @@ class WithdrawReason(StrEnum):
     CASE_CLOSED = "CASE_CLOSED"  # Cancelled, merged, resolved or re-dispatched.
     OFF_DUTY = "OFF_DUTY"
     AT_CAPACITY = "AT_CAPACITY"
+
+
+class AssignmentError(ValueError):
+    """A safe, user-facing refusal of a dashboard assignment."""
+
+
+@dataclass(frozen=True)
+class _Manual:
+    case: dict
+    offer: dict
+    reason: str
 
 
 class OfferNotFound(LookupError):
@@ -208,6 +220,41 @@ class OfferService:
 
     # -- claim (§7.2) -------------------------------------------------------------------
 
+    def assign_manual(
+        self, case_id: str, volunteer_id: str, reason: str, coordinator_id: str, request: str
+    ) -> ClaimResult:
+        case = self.repo.read(case_id)
+        if case.get("mode") != "real":
+            raise AssignmentError("Not found")
+        epoch = case["dispatchEpoch"]
+        oid = f"{case_id}.{epoch}.0.{volunteer_id}"
+        actor = Actor(type="coordinator", id=coordinator_id)
+        if "activeAssignment" in case or case["state"] in ("ASSIGNED", "ON_SITE"):
+            # Only a redelivery of this invocation may finish interrupted fan-out.
+            saved = self._get(*offer_key(oid))
+            if saved.get("idempotencyKey") == request and saved.get("actorId") == coordinator_id:
+                return self.claim(oid, volunteer_id, request, actor)
+            raise AssignmentError("Case already assigned")
+        if case["state"] not in ("DISPATCHING", "ESCALATED"):
+            raise AssignmentError("Case not open for assignment")
+        vol = self.repo.read_item(f"VOL#{volunteer_id}")
+        if not vol:
+            raise AssignmentError("Not found")
+        if (
+            vol.get("cityId") != case["cityId"]
+            or vol.get("onDuty") is not True
+            or vol["activeCount"] >= vol["maxActive"]
+        ):
+            raise AssignmentError("Volunteer not available")
+        offer = manual_offer(case, vol, self.clock.now())
+        return self.claim(
+            oid,
+            volunteer_id,
+            request,
+            actor,
+            manual=_Manual(case, offer, reason.strip()[:200].rstrip()),
+        )
+
     def claim(
         self,
         offer_id: str,
@@ -215,6 +262,8 @@ class OfferService:
         idempotency_key: str,
         actor: Actor,
         now: datetime | None = None,
+        *,
+        manual: _Manual | None = None,
     ) -> ClaimResult:
         case_id, _, _, offer_volunteer = parse_offer_id(offer_id)
         if volunteer_id != offer_volunteer:
@@ -225,7 +274,9 @@ class OfferService:
         skew = now - self.clock.now() if now else timedelta(0)
         for attempt in range(1, MAX_CONFLICT_RETRIES + 2):
             at = self.clock.now() + skew
-            result = self._claim_once(offer_id, volunteer_id, idempotency_key, actor, at, attempt)
+            result = self._claim_once(
+                offer_id, volunteer_id, idempotency_key, actor, at, attempt, manual
+            )
             if result:
                 return result
             if attempt > MAX_CONFLICT_RETRIES:
@@ -242,11 +293,12 @@ class OfferService:
         actor: Actor,
         now: datetime,
         attempt: int,
+        manual: _Manual | None,
     ) -> ClaimResult | None:
         """One read and one transaction. None means a transaction conflict: retry."""
         case_id, epoch, _, _ = parse_offer_id(offer_id)
         pk, offer_sk = offer_key(offer_id)
-        offer = self._get(pk, offer_sk)
+        offer = manual.offer if manual else self._get(pk, offer_sk)
         if not offer:
             raise OfferNotFound(offer_id)
         base = {
@@ -259,13 +311,18 @@ class OfferService:
         }
         if offer.get("state") == "ACCEPTED":  # A duplicate tap needs no transaction.
             return self._already_won(base, offer.get("respondedAt"))
-        case = self._get(pk)
+        case = manual.case if manual else self._get(pk)
         self._seam("claim.read", offer_id)
 
         at = stamp(now)
+        if manual and offer["expiresAt"] <= at:
+            raise AssignmentError("Manual offer expired")
         rank_key = f"{case.get('queueRank', 2)}#{case.get('createdAt', at)}"
         eta = _eta(offer)
-        writes = self._claim_writes(offer, case, offer_id, volunteer_id, key, actor, at, rank_key)
+        writes = self._claim_writes(
+            offer, case, offer_id, volunteer_id, key, actor, at, rank_key, manual
+        )
+
         try:
             self.client.transact_write_items(
                 TransactItems=writes, ClientRequestToken=request_token(offer_id, key)
@@ -278,7 +335,9 @@ class OfferService:
             )
             if "TransactionConflict" in reasons.codes:
                 return None
-            return self._lost(reasons, base, now)
+            if manual:
+                return self._manual_loss(reasons, base, actor, key)
+            return self._lost(reasons, base, now, offer.get("state") == "PENDING")
         except self.client.exceptions.TransactionInProgressException:
             return None
         except self.client.exceptions.IdempotentParameterMismatchException:
@@ -290,6 +349,26 @@ class OfferService:
         _log("claim.won", offerId=offer_id, caseId=case_id, volunteerId=volunteer_id, epoch=epoch)
         notices = self._withdraw_after_win(offer_id, volunteer_id, at)
         return ClaimResult(ClaimOutcome.WON, **base, eta_s=eta, withdrawn=notices)
+
+    def _manual_loss(self, reasons: _Reasons, base: dict, actor: Actor, key: str) -> ClaimResult:
+        # No pending item exists to retire on a failed manual claim.
+        if len(reasons.codes) < 3:
+            raise ClaimInvariantError("Missing cancellation reasons") from None
+        if reasons.codes[0] == "ConditionalCheckFailed":
+            old = reasons.items[0]
+            if old.get("idempotencyKey") == key and old.get("actorId") == actor.id:
+                return self._already_won(base, old["respondedAt"])
+            raise AssignmentError("Case already assigned") from None
+        if reasons.codes[1] == "ConditionalCheckFailed":
+            if not reasons.items[1]:
+                raise AssignmentError("Not found") from None
+            if "activeAssignment" in reasons.items[1]:
+                raise AssignmentError("Case already assigned") from None
+            raise AssignmentError("Case not open for assignment") from None
+        if reasons.codes[2] == "ConditionalCheckFailed":
+            message = "Volunteer not available" if reasons.items[2] else "Not found"
+            raise AssignmentError(message) from None
+        raise ClaimInvariantError("Unexpected manual assignment cancellation") from None
 
     def _already_won(self, base: dict, claimed_at: str | None) -> ClaimResult:
         """A repeat of a winning claim. Finish the post-win sweep: it may have failed last time."""
@@ -316,28 +395,41 @@ class OfferService:
         actor: Actor,
         at: str,
         rank_key: str,
+        manual: _Manual | None,
     ) -> list[dict]:
-        case_id, epoch, _, _ = parse_offer_id(offer_id)
+        case_id, epoch, round_no, _ = parse_offer_id(offer_id)
         pk, offer_sk = offer_key(offer_id)
-        round_no = parse_offer_id(offer_id)[2]
         # An automatic offer only wins in the round the case is in; manual (round 0) is exempt.
         in_round = " AND #round = :round" if round_no else ""
         # Items 1-3 return the old item on failure so the cancel reason can be mapped.
         ask = {"ReturnValuesOnConditionCheckFailure": "ALL_OLD"}
-        accept = {
-            "Update": {
-                "TableName": self.table,
-                "Key": encode({"PK": pk, "SK": offer_sk}),
-                "UpdateExpression": "SET #state = :accepted, respondedAt = :now"
-                " REMOVE GSI4PK, GSI4SK",
-                "ConditionExpression": "#state = :pending AND expiresAt > :now",
-                "ExpressionAttributeNames": {"#state": "state"},
-                "ExpressionAttributeValues": encode(
-                    {":accepted": "ACCEPTED", ":pending": "PENDING", ":now": at}
-                ),
-                **ask,
+        if manual:
+            # Create and accept atomically. All four other writes share the volunteer path.
+            accept = self.repo.put(
+                pk,
+                offer_sk,
+                **dict(offer, state="ACCEPTED"),
+                respondedAt=at,
+                actor=actor.type,
+                actorId=actor.id,
+                idempotencyKey=key,
+            )
+            accept["Put"].update(ask)
+        else:
+            accept = {
+                "Update": {
+                    "TableName": self.table,
+                    "Key": encode({"PK": pk, "SK": offer_sk}),
+                    "UpdateExpression": "SET #state = :accepted, respondedAt = :now"
+                    " REMOVE GSI4PK, GSI4SK",
+                    "ConditionExpression": "#state = :pending AND expiresAt > :now",
+                    "ExpressionAttributeNames": {"#state": "state"},
+                    "ExpressionAttributeValues": encode(
+                        {":accepted": "ACCEPTED", ":pending": "PENDING", ":now": at}
+                    ),
+                    **ask,
+                }
             }
-        }
         assign_case = {
             "Update": {
                 "TableName": self.table,
@@ -365,6 +457,13 @@ class OfferService:
                 **ask,
             }
         }
+        if manual:
+            update = assign_case["Update"]
+            update["ConditionExpression"] += " AND cityId = :city AND #mode = :real"
+            update["ExpressionAttributeNames"]["#mode"] = "mode"
+            update["ExpressionAttributeValues"].update(
+                encode({":city": case["cityId"], ":real": "real"})
+            )
         take_volunteer = {
             "Update": {
                 "TableName": self.table,
@@ -397,6 +496,11 @@ class OfferService:
                         "offerId": offer_id,
                         "claimedAt": at,
                         "offerRank": offer.get("rank"),
+                        **(
+                            {"volunteerName": offer["volunteerName"]}
+                            if "volunteerName" in offer
+                            else {}
+                        ),
                         **self._shelter_fields(case_id, case, at),
                         "etaS": _eta(offer),
                         "actor": actor.type,
@@ -416,7 +520,8 @@ class OfferService:
                         "at": at,
                         "actor": actor.type,
                         "actorId": actor.id,
-                        "action": "CLAIMED",
+                        "action": "assigned manually by coordinator" if manual else "CLAIMED",
+                        **({"reason": manual.reason} if manual else {}),
                         "fromState": case.get("state"),
                         "toState": "ASSIGNED",
                         "cause": offer_id,
@@ -445,7 +550,7 @@ class OfferService:
         words = self._get(f"VOL#{volunteer_id}").get("name", "").split() if volunteer_id else []
         return words[0] if words else None
 
-    def _lost(self, reasons: _Reasons, base: dict, now: datetime) -> ClaimResult:
+    def _lost(self, reasons: _Reasons, base: dict, now: datetime, was_pending: bool) -> ClaimResult:
         """Map the failed transaction item to a row of the §7.2 table, in item order."""
         offer_id, case_id, volunteer_id = base["offer_id"], base["case_id"], base["volunteer_id"]
         pk, offer_sk = offer_key(offer_id)
@@ -478,7 +583,15 @@ class OfferService:
                 notify = self._owe(pk, offer_sk)
             if state in ("PENDING", "EXPIRED"):
                 return ClaimResult(ClaimOutcome.OFFER_EXPIRED, **base, notify=notify)
-            if state == "LOST_RACE":
+            # A winner's sweep can beat an in-flight tap to the pending offer. The sweep
+            # owns notification, but that tap still lost the race. Later taps stay late.
+            swept = (
+                was_pending
+                and old.get("withdrawReason") == "CASE_TAKEN"
+                and reasons.items[1].get("activeAssignment") == epoch
+                and reasons.items[1].get("assignedVolunteerId") != volunteer_id
+            )
+            if state == "LOST_RACE" or swept:
                 winner = self._get(f"CASE#{case_id}").get("assignedVolunteerId")
                 name = self._first_name(winner)
                 return ClaimResult(

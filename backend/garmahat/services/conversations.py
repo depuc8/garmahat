@@ -13,7 +13,13 @@ from garmahat.contracts.claim import Actor
 from garmahat.domain.entities import Case
 from garmahat.services import dispatch, intake, messenger, outcomes, workflow
 from garmahat.services.case import CaseService, stamp
-from garmahat.services.offers import ClaimOutcome, OfferService, offer_key, parse_offer_id
+from garmahat.services.offers import (
+    ClaimOutcome,
+    ClaimResult,
+    OfferService,
+    offer_key,
+    parse_offer_id,
+)
 from garmahat.services.routing import StraightLineMatrix
 
 REASONS = {"FAR": "too_far", "STOCK": "no_stock", "BUSY": "busy", "OTHER": "other"}
@@ -145,7 +151,7 @@ class Conversations:
     ) -> dict:
         if not OFFER_ID.fullmatch(oid) or not request:
             raise PermissionError
-        cid, epoch, _, owner = parse_offer_id(oid)
+        cid, _, _, owner = parse_offer_id(oid)
         if owner != vid:
             raise PermissionError
         offer = self.repo.read_item(*offer_key(oid))
@@ -169,6 +175,12 @@ class Conversations:
             }
 
         claim = self.offers.claim(oid, vid, request, Actor(type="volunteer", id=vid))
+        return self.finish_claim(claim)
+
+    def finish_claim(self, claim: ClaimResult) -> dict:
+        """Deliver the same idempotent callbacks for dashboard, chat and web claims."""
+        oid, vid = claim.offer_id, claim.volunteer_id
+        cid, epoch = claim.case_id, claim.dispatch_epoch
         outcome = claim.outcome
         if outcome in (ClaimOutcome.WON, ClaimOutcome.ALREADY_WON):
             meta = self.repo.read(cid)
@@ -187,9 +199,16 @@ class Conversations:
             # The sweep may have committed before a failed signal or delivery.
             if outcome == ClaimOutcome.ALREADY_WON and assignment.get("offerId") == oid:
                 for other in self.repo.query(meta["PK"], f"OFFER#{epoch}#"):
-                    if other.get("withdrawReason") == "CASE_TAKEN" and other.get("noticed"):
+                    if (
+                        other.get("withdrawReason") == "CASE_TAKEN"
+                        and other.get("noticed")
+                        and other["volunteerId"] != vid
+                    ):
                         self._tell(other["volunteerId"], other["offerId"], "lost_race")
             for notice in claim.withdrawn:
+                # The manual winner may also have had an automatic offer for this case.
+                if notice.reason == "CASE_TAKEN" and notice.volunteer_id == vid:
+                    continue
                 key = "lost_race" if notice.reason == "CASE_TAKEN" else "withdrawn"
                 self._tell(notice.volunteer_id, notice.offer_id, key)
         elif claim.notify:
