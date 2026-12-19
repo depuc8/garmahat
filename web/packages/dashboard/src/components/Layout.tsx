@@ -69,7 +69,6 @@ export function Layout({ session }: { session?: StaffSession }) {
             <div className="gm-menu-pop">
               <NavLink to="/" end onClick={closeMenu}>Operations</NavLink>
               <a href="/sim" target="_blank" rel="noopener" onClick={closeMenu}>Phone simulator ↗</a>
-              <StatusChips status={status.data} />
             </div>
           </details>
         </nav>
