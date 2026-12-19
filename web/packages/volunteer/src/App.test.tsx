@@ -3,12 +3,14 @@ import "@testing-library/jest-dom/vitest";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { HttpResponse } from "msw";
+import { graphql } from "msw/graphql";
 import { setupServer } from "msw/node";
 import { App } from "./App";
 import { createMockAuth } from "./auth";
 import { VolunteerClient, fetchTransport } from "./client";
 import { handlers } from "./mocks/handlers";
-import { onMockChange, queueOffer, resetMock } from "./mocks/store";
+import { onMockChange, queueOffer, resetMock, setDuty } from "./mocks/store";
 
 const server = setupServer(...handlers);
 beforeAll(() => server.listen({ onUnhandledFrame: "bypass" }));
@@ -84,5 +86,19 @@ describe("volunteer app on mocks", () => {
     await u.click(screen.getByRole("radio", { name: "Use live location" }));
     expect(screen.getByRole("button", { name: "Start live location" })).toBeInTheDocument();
     expect(screen.getByText(/ask for permission when you tap start/)).toBeInTheDocument();
+  });
+});
+
+describe("setDuty with an empty answer", () => {
+  it("keeps the page and shows the new state from the next refresh (stage returns setDuty: null)", async () => {
+    server.use(graphql.link("*/graphql").mutation("SetDuty", ({ variables }) => {
+      setDuty(variables.onDuty as boolean);
+      return HttpResponse.json({ data: { setDuty: null } });
+    }));
+    const u = await mount();
+    await goOnDuty(u);
+    expect(screen.queryByText(/Something went wrong/)).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Your bag" })).toBeInTheDocument();
+    server.resetHandlers();
   });
 });

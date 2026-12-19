@@ -10,7 +10,11 @@ export function useVolunteer(client: VolunteerClient, subscribe?: (cb: () => voi
   const [doneRef, setDoneRef] = useState<string | null>(null);
   const requestIds = useRef(new Map<string, string>());
 
-  const apply = useCallback((self: VolunteerSelf) => { setMe(self); dispatch({ type: "sync", offers: self.pendingOffers }); }, []);
+  // A mutation can answer with no body (setDuty returns null on the stage); keep the last view and let refresh() fill it.
+  const apply = useCallback((self: VolunteerSelf | null | undefined) => {
+    if (!self) return;
+    setMe(self); dispatch({ type: "sync", offers: self.pendingOffers ?? [] });
+  }, []);
   const refresh = useCallback(async () => {
     try { apply(await client.me()); setError(null); } catch (e) { setError((e as Error).message); }
   }, [client, apply]);
