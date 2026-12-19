@@ -1,6 +1,21 @@
-# Garmahat
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img src="docs/assets/logo-light.svg" alt="Garmahat" width="420">
+  </picture>
+</p>
 
-Garmahat is a night-time cold-wave response prototype for Patna. It connects people sleeping outdoors in the cold with reporters, coordinators, volunteers carrying blankets, and night shelters. A report can include a map pin, text, or a voice note; coordinators can follow triage and dispatch through resolution.
+<p align="center">
+  <a href="https://github.com/depuc8/garmahat/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/depuc8/garmahat/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-0C9A4E">
+  <img alt="AWS ap-south-1" src="https://img.shields.io/badge/AWS-ap--south--1-EC5A13">
+  <img alt="Python 3.13" src="https://img.shields.io/badge/python-3.13-6A37EE">
+  <img alt="React + TypeScript" src="https://img.shields.io/badge/React-TypeScript-6A37EE">
+  <img alt="AI triage: stub" src="https://img.shields.io/badge/AI%20triage-stub-494948">
+  <img alt="WeMakeDevs Winter Hacks 2026" src="https://img.shields.io/badge/WeMakeDevs-Winter%20Hacks%202026-14493A">
+</p>
+
+**Garmahat** is a night-time cold-wave response prototype for Patna. It connects people sleeping outdoors in the cold with reporters, coordinators, volunteers carrying blankets, and night shelters. A report can include a map pin, text, or a voice note; coordinators can follow triage and dispatch through resolution.
 
 It is for cold-night response coordinators, community volunteers, shelter caretakers, and people reporting someone who needs help. This project was built for WeMakeDevs Winter Hacks (17–20 Dec 2026).
 

@@ -55,6 +55,10 @@ body::after { position: fixed; }
 .gm-block-shelter { --fill: var(--shelter); --muted: var(--paper); --danger: var(--paper); }
 .gm-block-green { --fill: var(--green); }
 .gm-block-red { --fill: color-mix(in srgb, var(--red), var(--red-deep) 45%); --muted: var(--paper); --danger: var(--paper); --accent: var(--paper); }
+/* Queue: a deep ember red so the dark case cards sit inside it. */
+.gm-block-queue { --fill: color-mix(in srgb, var(--red-deep) 62%, var(--bg)); --muted: #E6C9C4; --accent: var(--red-bright); }
+.gm-block-queue .gm-q-item { background: #0000002e; border-color: #ffffff1c; }
+.gm-block-queue .gm-q-item:hover { border-color: var(--red-bright); }
 /* Small meta text inside tight display headings keeps normal spacing. */
 h1 .gm-meta, h2 .gm-meta, h3 .gm-meta { letter-spacing: 0; margin-left: .3em; font-weight: 400; }
 /* Limit grain darkening so ink retains contrast at the bottom of the gradient. */

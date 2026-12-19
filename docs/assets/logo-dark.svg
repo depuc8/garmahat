@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="120" viewBox="0 0 520 120" role="img" aria-label="Garmahat">
+  <defs><linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F06A2A"/><stop offset="1" stop-color="#E25512"/></linearGradient></defs>
+  <rect x="4" y="4" width="112" height="112" rx="14" fill="url(#t)" stroke="#A53A06" stroke-width="2"/>
+  <g transform="translate(16 16) scale(1.375)" fill="none" stroke="#121214" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="4" width="56" height="56" rx="3"/>
+    <path d="M26 24c-2.5-2.5 2.5-4.5 0-7M32 24c-2.5-2.5 2.5-4.5 0-7M38 24c-2.5-2.5 2.5-4.5 0-7"/>
+    <rect x="21" y="28" width="23" height="7" rx="1.5"/>
+    <path d="M14 41h8l5-2h10a2.2 2.2 0 0 1 0 4.4h-7M14 48h17l11-6.5a2.2 2.2 0 0 0-2.6-3.6"/>
+  </g>
+  <text x="142" y="84" fill="#E9E7E1" font-family="'Inter Tight', Inter, 'Helvetica Neue', Arial, sans-serif" font-size="72" font-weight="500" letter-spacing="-3">garmahat</text>
+</svg>
