@@ -211,7 +211,7 @@ export function OperationsPage() {
   return (
     <main className="gm-ops">
       <section className="gm-mapcol" aria-label="Live map">
-        <MapView pins={pins} lines={lines} height="100%" label="Live map of cases, volunteers and shelters" />
+        <MapView pins={pins} lines={lines} height="100%" label="Live map of cases, volunteers and shelters" shortcuts />
         <p className="gm-legend gm-meta">
           Pins: {levels.map((l) => (
             <span key={l}><i className="gm-swatch" style={{ background: URGENCY_COLOR[l] }} />{l.toLowerCase()} </span>

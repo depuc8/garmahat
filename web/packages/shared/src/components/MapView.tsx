@@ -59,6 +59,20 @@ export interface MapViewProps {
   onPick?: (p: { lat: number; lng: number }) => void;
   height?: number | string;
   label?: string;
+  /** Keyboard camera shortcuts for the demo: G flies out to the globe, P flies back to Patna. */
+  shortcuts?: boolean;
+}
+
+/** The globe view over India and the city view, used by the camera shortcuts. */
+export const GLOBE_VIEW = { center: [80, 22] as [number, number], zoom: 1.9 };
+
+/** Which camera shortcut a key press means, or null. Ignores typing in fields and modified keys. */
+export function cameraShortcut(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "target">): "globe" | "city" | null {
+  if (e.ctrlKey || e.metaKey || e.altKey) return null;
+  const t = e.target as HTMLElement | null;
+  if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName ?? ""))) return null;
+  const k = e.key.toLowerCase();
+  return k === "g" ? "globe" : k === "p" ? "city" : null;
 }
 
 function addNightGlobe(map: LibreMap) {
@@ -102,7 +116,7 @@ function addNightGlobe(map: LibreMap) {
 
 type MarkerLike = { remove: () => unknown };
 
-export function MapView({ marker, pins, lines, onPick, height = 120, label = "Map" }: MapViewProps) {
+export function MapView({ marker, pins, lines, onPick, height = 120, label = "Map", shortcuts = false }: MapViewProps) {
   const el = useRef<HTMLDivElement>(null);
   const pickRef = useRef(onPick);
   useEffect(() => { pickRef.current = onPick; });
@@ -221,7 +235,26 @@ export function MapView({ marker, pins, lines, onPick, height = 120, label = "Ma
             pickRef.current?.(p);
           });
         }
-        cleanup = () => { syncRef.current = () => {}; syncLinesRef.current = () => {}; map.remove(); };
+        const onKey = (e: KeyboardEvent) => {
+          const shot = cameraShortcut(e);
+          if (!shot) return;
+          map.stop();
+          if (shot === "globe") {
+            map.flyTo({ ...GLOBE_VIEW, bearing: 0, pitch: 0, duration: 4000, curve: 1.2, essential: true });
+            return;
+          }
+          const all = pinsRef.current ?? [];
+          const lngs = all.map((p) => p.lng), lats = all.map((p) => p.lat);
+          const cam = all.length > 1
+            ? map.cameraForBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: 40, maxZoom: 14 })
+            : undefined;
+          map.flyTo({ center: [PATNA_CENTER.lng, PATNA_CENTER.lat], zoom: 12, ...cam, bearing: 0, pitch: 0, duration: 5000, curve: 1.4, essential: true });
+        };
+        if (manyPins && shortcuts) window.addEventListener("keydown", onKey);
+        cleanup = () => {
+          window.removeEventListener("keydown", onKey);
+          syncRef.current = () => {}; syncLinesRef.current = () => {}; map.remove();
+        };
       } catch {
         // WebGL or network unavailable: the static fallback text stays visible.
       }
@@ -230,7 +263,7 @@ export function MapView({ marker, pins, lines, onPick, height = 120, label = "Ma
       cancelled = true;
       cleanup();
     };
-  }, [interactive, manyPins]);
+  }, [interactive, manyPins, shortcuts]);
 
   useEffect(() => {
     pinsRef.current = pins;
