@@ -54,7 +54,9 @@ body::after { position: fixed; }
 .gm-block-purple { --fill: var(--purple); --muted: var(--paper); --danger: var(--paper); --accent: var(--paper); }
 .gm-block-shelter { --fill: var(--shelter); --muted: var(--paper); --danger: var(--paper); }
 .gm-block-green { --fill: var(--green); }
-.gm-block-red { --fill: color-mix(in srgb, var(--red), var(--red-deep) 45%); }
+.gm-block-red { --fill: color-mix(in srgb, var(--red), var(--red-deep) 45%); --muted: var(--paper); --danger: var(--paper); --accent: var(--paper); }
+/* Small meta text inside tight display headings keeps normal spacing. */
+h1 .gm-meta, h2 .gm-meta, h3 .gm-meta { letter-spacing: 0; margin-left: .3em; font-weight: 400; }
 /* Limit grain darkening so ink retains contrast at the bottom of the gradient. */
 .gm-block-orange, .gm-block-green, .gm-block-yellow {
   color: var(--ink); --muted: var(--ink); --grain-filter: contrast(.2) brightness(2.25);
