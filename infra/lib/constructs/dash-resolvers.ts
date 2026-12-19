@@ -221,3 +221,38 @@ export function statusEnvironment(status: DashboardStatus): Record<string, strin
     MODEL_ID: status.modelId,
   };
 }
+
+/** Use the existing claim Lambda and then the same consistent reads and mapping as Query.case. */
+export function attachAssignCase(scope: Construct, api: appsync.GraphqlApi, offers: appsync.LambdaDataSource) {
+  const runtime = { name: "APPSYNC_JS", runtimeVersion: "1.0.0" };
+  const claim = new appsync.CfnFunctionConfiguration(scope, "FnDashAssignCase", {
+    apiId: api.apiId, name: "DashAssignCase", dataSourceName: offers.name, runtime,
+    code: `${HEAD}
+export function request(ctx) {
+  if (!ctx.identity || !ctx.identity.username) util.unauthorized();
+  const groups = ctx.identity.groups ?? [];
+  if (!groups.includes('coordinator') && !groups.includes('admin')) util.unauthorized();
+  return { operation: 'Invoke', payload: {
+    identity: { username: ctx.identity.username, sub: ctx.identity.sub, groups },
+    arguments: ctx.args, info: { fieldName: 'assignCase' }, requestId: util.autoId(),
+  } };
+}
+export function response(ctx) {
+  if (ctx.error) util.error('Could not assign case', ctx.error.type);
+  if (ctx.result.error) util.error(ctx.result.error, 'AssignmentError');
+  ctx.stash.caseId = ctx.result.caseId;
+  return ctx.result.caseId;
+}
+`,
+  });
+  claim.node.addDependency(offers);
+  const reads = ["FnDashCase", "FnDashCaseReports"].map(
+    (id) => scope.node.findChild(id) as appsync.CfnFunctionConfiguration,
+  );
+  const resolver = new appsync.CfnResolver(scope, "DashAssignCase", {
+    apiId: api.apiId, typeName: "Mutation", fieldName: "assignCase", kind: "PIPELINE",
+    runtime, code: pipeline(RESPONSES.case),
+    pipelineConfig: { functions: [claim, ...reads].map((f) => f.attrFunctionId) },
+  });
+  api.addSchemaDependency(resolver);
+}
