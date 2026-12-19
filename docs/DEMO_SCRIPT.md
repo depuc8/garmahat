@@ -10,9 +10,9 @@ Run scenarios from the repository root. `make scenario` changes demo stage state
 
 ## 1. Report: Riya pin and Hindi voice note
 
-**Setup:** `make scenario NAME=s2` (seeds nearby volunteers and sends its scripted report; for the shot, use the Riya simulated phone to create the map-pin plus Hindi voice-note report).
+**Setup:** `CONFIRM=RESET make walkthrough-reset`, then `NOREPORT=1 make scenario NAME=s2`. This puts Priya, Aman, Neha and Kabir on duty near Patna Junction and sends nothing, so the report on camera is the only one. (Plain `make scenario NAME=s2` also sends a scripted Riya report; use it only when no voice note is being recorded.)
 
-**Taps:** Open the Simulated phones view. On Riya's phone, set a pin in Patna, record or upload a short Hindi voice note, and send.
+**Taps:** Open the Simulated phones view. On Riya's phone, send a location pin near Patna Junction first, then upload the recorded Hindi voice note.
 
 **Expected screen:** A new report/case appears in the dashboard queue with location and voice attachment. The triage indicator reads `AI: stub` while deterministic triage is active.
 
@@ -72,8 +72,8 @@ Run scenarios from the repository root. `make scenario` changes demo stage state
 
 **Setup:** `make scenario NAME=s3` (the scenario uses a shortened timer scale by default).
 
-**Taps:** Leave Kabir's offer unanswered until the escalation timer advances. In Operations, select the escalated case and use the coordinator's manual assignment action to assign an available volunteer.
+**Taps:** Leave Kabir's offers unanswered until the case shows Escalated. In Operations, open the case, and in **Assign manually** pick Kabir, type a short reason and press **Assign**. Kabir's simulated phone receives the assignment with Reached / Can't find buttons.
 
 **Expected screen:** The case shows escalation after unanswered offers, then the assigned volunteer after the coordinator action.
 
-**Fallback:** For a slow timer, rerun `make scenario NAME=s3 SCALE=0.01`. If no volunteer can be assigned, restore the roster with `CONFIRM=RESET make walkthrough-reset`, rerun S3, and verify the escalation state in the case detail.
+**Fallback:** s3 runs timers at 0.1× by default, so escalation arrives about 60–75 s after the first offer; cut the wait in the edit. If the take goes wrong, run `CONFIRM=RESET make walkthrough-reset` and `make scenario NAME=s3` again. A second Assign on the same case is refused with "Case already assigned".
