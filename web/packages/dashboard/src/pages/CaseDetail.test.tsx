@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
 import { setupServer } from "msw/node";
 import { handlers } from "../mocks/handlers";
@@ -77,6 +77,61 @@ describe("live case detail", () => {
     vi.advanceTimersByTime(1000);
     expect(getCase("case-3")!.offers.map((o) => o.state)).toEqual(["PENDING", "PENDING", "PENDING"]);
     stop();
+  });
+});
+
+describe("manual assignment", () => {
+  it.each(["case-1", "case-3"])("lists on-duty volunteers on eligible case %s", async (id) => {
+    const volunteers = vi.spyOn(dashClient, "volunteers");
+    render(page(id));
+    expect(await screen.findByRole("heading", { name: "Assign manually" })).toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: "Kabir · Free · Simulated phone" })).toBeEnabled();
+    expect(screen.getByRole("option", { name: "Ishaan · Busy · Web view" })).toBeDisabled();
+    expect(volunteers).toHaveBeenCalledWith("patna", true);
+  });
+
+  it("hides the panel for an assigned case", async () => {
+    render(page("case-2"));
+    expect(await screen.findByRole("heading", { name: "Summary" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Assign manually" })).toBeNull();
+  });
+
+  async function fillAssignment() {
+    await screen.findByRole("option", { name: "Kabir · Free · Simulated phone" });
+    fireEvent.change(screen.getByLabelText("Volunteer"), { target: { value: "vol-kabir" } });
+    const reason = screen.getByRole("textbox", { name: "Reason" });
+    expect(reason).toHaveAttribute("maxlength", "200");
+    const button = screen.getByRole("button", { name: "Assign" });
+    fireEvent.change(reason, { target: { value: "   " } });
+    expect(button).toBeDisabled();
+    fireEvent.change(reason, { target: { value: "  Closest to the footbridge  " } });
+    return button;
+  }
+
+  it("sends the selected ID and trimmed reason, then shows the returned assignment", async () => {
+    vi.spyOn(dashClient, "onCaseChange").mockImplementation(() => () => {});
+    const assign = vi.spyOn(dashClient, "assignCase");
+    render(page("case-1"));
+    const button = await fillAssignment();
+    fireEvent.click(button);
+    expect(button).toBeDisabled();
+    expect(assign).toHaveBeenCalledExactlyOnceWith("case-1", "vol-kabir", "Closest to the footbridge");
+    expect(await screen.findByText(/^Kabir, ETA/)).toBeInTheDocument();
+    expect(screen.getByText(/Closest to the footbridge/)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Assign manually" })).toBeNull();
+  });
+
+  it("shows a competing assignment error inline without retrying", async () => {
+    vi.spyOn(dashClient, "onCaseChange").mockImplementation(() => () => {});
+    render(page("case-1"));
+    const button = await fillAssignment();
+    await dashClient.assignCase("case-1", "vol-neha", "Assigned by another coordinator");
+    const assign = vi.spyOn(dashClient, "assignCase");
+    fireEvent.click(button);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Case already assigned");
+    expect(assign).toHaveBeenCalledTimes(1);
+    expect(button).toBeEnabled();
+    expect(screen.getByRole("heading", { name: "Summary" })).toBeInTheDocument();
   });
 });
 

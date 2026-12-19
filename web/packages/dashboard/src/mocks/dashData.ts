@@ -23,8 +23,8 @@ const vol = (id: string, name: string, lat: number, lng: number, status: Volunte
 export const VOLUNTEERS: Volunteer[] = [
   vol("vol-aman", "Aman", 25.6122, 85.1581, "BUSY", { activeCaseId: "case-2", assignmentsTonight: 2 }),
   vol("vol-neha", "Neha", 25.5967, 85.1214, "FREE"),
-  vol("vol-kabir", "Kabir", 25.6043, 85.1342, "BUSY", { activeCaseId: "case-5", travelMode: "WALKING", assignmentsTonight: 1 }),
-  vol("vol-ishaan", "Ishaan", 25.5851, 85.1495, "FREE", { travelMode: "CAR" }),
+  vol("vol-kabir", "Kabir", 25.6043, 85.1342, "FREE", { travelMode: "WALKING", channel: "WHATSAPP" }),
+  vol("vol-ishaan", "Ishaan", 25.5851, 85.1495, "BUSY", { activeCaseId: "case-5", travelMode: "CAR", assignmentsTonight: 1, channel: "WEB" }),
   vol("vol-meera", "Meera", 25.6205, 85.1103, "STALE", { positionAt: ago(40) }),
 ];
 
@@ -143,11 +143,11 @@ export const SEED_CASES: Case[] = [
   buildCase({
     n: 5, state: "ON_SITE", level: "HIGH", score: 68, min: 48, lat: 25.6039, lng: 85.1339,
     people: "Two people under a flyover, one coughing", needs: [{ item: "Blanket", quantity: 2 }, { item: "Hot drink", quantity: 2 }],
-    landmark: "Flyover, Kargil Chowk", transcript: "Two people under the flyover and one is coughing a lot.", assigned: "vol-kabir",
-    offers: [offer(10, "vol-kabir", "Kabir", "ACCEPTED", 1, 45)],
+    landmark: "Flyover, Kargil Chowk", transcript: "Two people under the flyover and one is coughing a lot.", assigned: "vol-ishaan",
+    offers: [offer(10, "vol-ishaan", "Ishaan", "ACCEPTED", 1, 45)],
     timeline: [
       ev(48, "reporter", "Report received", null, "NEW"), ev(45, "dispatcher", "Round 1 offers sent", "NEW", "DISPATCHING"),
-      ev(40, "Kabir", "Accepted offer", "DISPATCHING", "ASSIGNED"), ev(2, "Kabir", "Reached the spot", "ASSIGNED", "ON_SITE"),
+      ev(40, "Ishaan", "Accepted offer", "DISPATCHING", "ASSIGNED"), ev(2, "Ishaan", "Reached the spot", "ASSIGNED", "ON_SITE"),
     ],
   }),
   buildCase({
