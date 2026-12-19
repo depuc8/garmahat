@@ -62,10 +62,15 @@ export function Layout({ session }: { session?: StaffSession }) {
       <header className="gm-header">
         <Brand />
         <nav aria-label="Main">
-          <NavLink to="/" end>Operations</NavLink>
-          <a href="/sim" target="_blank" rel="noopener">Phone simulator ↗</a>
+          <details className="gm-menu" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) e.currentTarget.removeAttribute("open"); }}>
+            <summary>Operations <span aria-hidden="true">▾</span></summary>
+            <div className="gm-menu-pop">
+              <NavLink to="/" end>Operations</NavLink>
+              <a href="/sim" target="_blank" rel="noopener">Phone simulator ↗</a>
+              <StatusChips status={status.data} />
+            </div>
+          </details>
         </nav>
-        <StatusChips status={status.data} />
         {dashMocked && <span className="gm-chip gm-chip-warn" role="note">Sample data: live dashboard API not deployed yet</span>}
         {status.error && !statusAuth && <span className="gm-error" role="alert">{status.error}</span>}
         <div className="gm-header-actions">
