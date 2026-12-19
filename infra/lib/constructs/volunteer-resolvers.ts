@@ -4,7 +4,7 @@ import { aws_appsync as appsync, aws_dynamodb as ddb, aws_iam as iam, aws_kms as
 import { Construct } from "constructs";
 import { gmFunction } from "./core-function";
 import { CoreWorkflow } from "./core-workflow";
-import { ENV, HEAD, MAP } from "./dash-resolvers";
+import { ENV, HEAD, MAP, attachAssignCase } from "./dash-resolvers";
 
 // Pure helpers shared with the unit tests; AppSync accepts no imports, so they are inlined.
 const VOL_MAP = readFileSync(resolve(__dirname, "../resolvers/vol-map.js"), "utf8").replace(/^export /gm, "");
@@ -162,6 +162,7 @@ export function attachVolunteerResolvers(scope: Construct, api: appsync.GraphqlA
     conditions: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["HOLDER#VOL#*", "SHELTER#*"] } },
   }));
   const offers = api.addLambdaDataSource("VolunteerOffersSource", fnOffers);
+  attachAssignCase(scope, api, offers);
   for (const fieldName of ["respondToOffer", "markReached", "recordOutcome"]) {
     offers.createResolver(fieldName, { typeName: "Mutation", fieldName });
   }

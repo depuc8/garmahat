@@ -148,3 +148,37 @@ test("city config drops table keys and keeps the version", () => {
     cityId: "patna", version: 2, config: { timerScale: 1 }, updatedAt: "1970-01-01T00:00:00.000Z", updatedBy: "seed",
   });
 });
+
+test("assignCase invokes the restricted claim Lambda before reading the updated Case", () => {
+  const t = template();
+  const [resolver] = Object.values(t.findResources("AWS::AppSync::Resolver", {
+    Properties: { TypeName: "Mutation", FieldName: "assignCase", Kind: "PIPELINE" },
+  }));
+  const stages = t.findResources("AWS::AppSync::FunctionConfiguration");
+  const pipeline = resolver.Properties.PipelineConfig.Functions.map(
+    (ref: { "Fn::GetAtt": string[] }) => stages[ref["Fn::GetAtt"][0]].Properties,
+  );
+  expect(pipeline.map((step: { Name: string }) => step.Name)).toEqual(["DashAssignCase", "DashCase", "DashCaseReports"]);
+  expect(resolver.Properties.Code).toContain("caseDetail(ctx.stash.items, ctx.stash.reportDocs)");
+  expect(pipeline[0].Code).toContain("util.error(ctx.result.error");
+  const [source] = Object.values(t.findResources("AWS::AppSync::DataSource", {
+    Properties: { Name: pipeline[0].DataSourceName, Type: "AWS_LAMBDA" },
+  }));
+  const id = source.Properties.LambdaConfig.LambdaFunctionArn["Fn::GetAtt"][0];
+  const fn = t.findResources("AWS::Lambda::Function")[id].Properties;
+  expect(fn.Handler).toBe("garmahat.handlers.volunteer.handler");
+  const role = fn.Role["Fn::GetAtt"][0];
+  const statements = Object.values(t.findResources("AWS::IAM::Policy"))
+    .filter(p => p.Properties.Roles.some((r: { Ref: string }) => r.Ref === role))
+    .flatMap(p => p.Properties.PolicyDocument.Statement)
+    .filter(s => [s.Action].flat().some(a => a.startsWith("dynamodb:")));
+  expect(statements.length).toBeGreaterThan(0);
+  for (const s of statements) {
+    expect(JSON.stringify(s.Resource)).not.toContain("*");
+    if ([s.Action].flat().includes("dynamodb:UpdateItem")) {
+      expect(s.Condition["ForAllValues:StringLike"]["dynamodb:LeadingKeys"]).toEqual(
+        expect.arrayContaining(["CASE#*", "VOL#*"]),
+      );
+    }
+  }
+});
