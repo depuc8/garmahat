@@ -19,6 +19,8 @@ export interface MapPin {
   /** Hover card: a short title and a few detail lines (plain text). */
   title?: string;
   details?: string[];
+  /** Status dot colour shown before the first detail line (e.g. green = beds free). */
+  dot?: string;
   selected?: boolean;
   onSelect?: (id: string) => void;
 }
@@ -143,12 +145,19 @@ export function MapView({ marker, pins, onPick, height = 120, label = "Map" }: M
               const h = document.createElement("strong");
               h.textContent = p.title ?? p.label;
               box.append(h);
-              for (const line of p.details ?? []) {
+              (p.details ?? []).forEach((line, i) => {
                 const d = document.createElement("div");
-                d.textContent = line;
+                d.className = "gm-map-card-row";
+                if (i === 0 && p.dot) {
+                  const dot = document.createElement("span");
+                  dot.className = "gm-map-card-dot";
+                  dot.style.background = p.dot;
+                  d.append(dot);
+                }
+                d.append(document.createTextNode(line));
                 box.append(d);
-              }
-              card = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 14, className: "gm-map-card", maxWidth: "280px" })
+              });
+              card = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 12, anchor: "top", className: "gm-map-card", maxWidth: "300px" })
                 .setLngLat([p.lng, p.lat]).setDOMContent(box).addTo(map);
             };
             const hide = () => { card?.remove(); card = null; };

@@ -133,13 +133,14 @@ h1 .gm-meta, h2 .gm-meta, h3 .gm-meta { letter-spacing: 0; margin-left: .3em; fo
 .gm-pin-selected { outline: 3px solid #fff; outline-offset: 2px; }
 .gm-pending { opacity: .95; }
 
-/* Map hover cards (pins on the live map). */
-.gm-map-card .maplibregl-popup-content { background: var(--panel, #26262a); color: var(--paper); border: 1px solid #ffffff24;
-  border-radius: 6px; padding: 10px 12px; font: 13px/1.45 var(--sans, inherit); box-shadow: 0 8px 24px #0009; pointer-events: none; }
-.gm-map-card .maplibregl-popup-content strong { display: block; font-size: 15px; margin-bottom: 4px; }
-.gm-map-card .maplibregl-popup-content div { color: var(--muted, #b9b7b0); text-transform: none; }
-.gm-map-card .maplibregl-popup-content div::first-letter { text-transform: uppercase; }
-.gm-map-card.maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: var(--panel, #26262a); }
-.gm-map-card.maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: var(--panel, #26262a); }
-.gm-map-card.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--panel, #26262a); }
-.gm-map-card.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--panel, #26262a); }
+/* Map hover cards (pins on the live map): a small soft-black dropdown under the pin. */
+.gm-map-card .maplibregl-popup-content { background: #141416; color: var(--paper); border: 1px solid #ffffff1f;
+  border-radius: 4px; padding: 0; min-width: 220px; font-size: 13px; line-height: 1.4; box-shadow: 0 10px 28px #000c; pointer-events: none; overflow: hidden; }
+.gm-map-card .maplibregl-popup-content strong { display: block; padding: 9px 12px 8px; font-size: 14px; font-weight: 600;
+  border-bottom: 1px solid #ffffff1a; background: #1c1c1f; }
+.gm-map-card-row { display: flex; align-items: center; gap: 8px; padding: 7px 12px; color: #BDBBB4; }
+.gm-map-card-row + .gm-map-card-row { border-top: 1px solid #ffffff0f; }
+.gm-map-card-row:first-of-type { color: var(--paper); font-weight: 500; }
+.gm-map-card-row::first-letter { text-transform: uppercase; }
+.gm-map-card-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 3px #ffffff10; }
+.gm-map-card .maplibregl-popup-tip { border-bottom-color: #1c1c1f !important; }

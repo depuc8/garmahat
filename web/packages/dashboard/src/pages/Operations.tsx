@@ -153,6 +153,7 @@ export function OperationsPage() {
       id: c.id, kind: "case", lat: c.point.lat, lng: c.point.lng, color: URGENCY_COLOR[c.urgencyLevel],
       label: `${c.shortRef}, ${c.urgencyLevel}, ${c.state}`,
       title: `${c.shortRef} · ${c.urgencyLevel} ${c.urgencyScore}`,
+      dot: URGENCY_COLOR[c.urgencyLevel],
       details: [
         c.peopleSummary ?? "Waiting for report details",
         `${c.state.toLowerCase().replaceAll("_", " ")} · ${c.assignedVolunteerName ? `assigned to ${c.assignedVolunteerName}` : "nobody assigned yet"}`,
@@ -163,6 +164,7 @@ export function OperationsPage() {
       id: v.id, kind: "volunteer", lat: v.position.lat, lng: v.position.lng,
       color: v.status === "FREE" ? "#4fd18b" : v.status === "STALE" ? "#6b7280" : "#8b9cff", label: `Volunteer ${v.name}, ${v.status.toLowerCase()}`,
       title: `${v.name} · volunteer`,
+      dot: v.status === "FREE" ? "#3DDC84" : v.status === "STALE" ? "#8A8983" : "#9B76FF",
       details: [
         `${v.status.toLowerCase()} · ${v.travelMode.toLowerCase().replaceAll("_", " ")}`,
         `Bag: ${v.bag.length ? v.bag.map((b) => `${b.quantity} ${b.item.replaceAll("_", " ")}`).join(", ") : "empty"}`,
@@ -174,6 +176,7 @@ export function OperationsPage() {
       id: s.id, kind: "shelter", lat: s.point.lat, lng: s.point.lng, color: "#8b9cff",
       label: `Shelter ${s.name}, ${s.freeBeds === null ? "beds unknown" : `${s.freeBeds} beds free`}`,
       title: s.name,
+      dot: s.freeBeds === null ? "#8A8983" : s.freeBeds === 0 ? "#FF5C4D" : s.freeBeds < 5 ? "#F2B33D" : "#3DDC84",
       details: [
         s.freeBeds === null ? `Beds unknown (capacity ${s.capacity})` : `${s.freeBeds} of ${s.capacity} beds free`,
         `${s.type.toLowerCase()} shelter${s.openingHours ? ` · ${s.openingHours}` : ""}`,
