@@ -1,9 +1,12 @@
 import {
-  CfnOutput, CustomResource, Duration, aws_cognito as cognito, aws_iam as iam,
+  CfnOutput, CustomResource, Duration, SecretValue, aws_cognito as cognito, aws_iam as iam,
   aws_secretsmanager as secrets,
 } from "aws-cdk-lib";
 import { Construct } from "constructs";
 import { gmFunction } from "./core-function";
+
+/** Deliberately public demo password for judges (meets the pool policy). */
+export const JUDGE_PASSWORD = "WinterHacks-2026-Judge";
 
 export function createStaffPool(scope: Construct): cognito.UserPool {
   const pool = new cognito.UserPool(scope, "StaffPool", {
@@ -49,6 +52,19 @@ export function createStaffPool(scope: Construct): cognito.UserPool {
     properties: { UserPoolId: pool.userPoolId, SecretArn: secret.secretArn, Groups: ["test-bot", "coordinator"] },
   });
   user.node.addDependency(...groups);
+
+  // Public judge account for the hackathon: the password is shown on the sign-in page on purpose.
+  // Coordinator only (no admin, no test-bot). All data on this stage is fake seed data.
+  const judgeSecret = new secrets.Secret(scope, "JudgeSecret", {
+    secretName: "garmahat/dev/judge",
+    secretStringValue: SecretValue.unsafePlainText(JUDGE_PASSWORD),
+  });
+  judgeSecret.grantRead(bootstrap);
+  const judge = new CustomResource(scope, "JudgeUser", {
+    serviceToken: bootstrap.functionArn,
+    properties: { UserPoolId: pool.userPoolId, SecretArn: judgeSecret.secretArn, Username: "judge", Groups: ["coordinator"] },
+  });
+  judge.node.addDependency(...groups);
 
   new CfnOutput(scope, "StaffUserPoolId", { value: pool.userPoolId });
   new CfnOutput(scope, "StaffWebClientId", { value: web.userPoolClientId });
