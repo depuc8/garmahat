@@ -2,6 +2,9 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { currentStaffUser, staffSetNewPassword, staffSignIn, staffSignOut } from "@garmahat/shared/live";
 import { liveConfig } from "../client";
 
+/** Public judge account for WeMakeDevs Winter Hacks; every case and phone on this stage is fake demo data. */
+export const JUDGE_LOGIN = { username: "judge", password: "WinterHacks-2026-Judge" };
+
 export const SIGNED_OUT_EVENT = "gm-staff-signed-out";
 
 /** Signs out and tells RequireStaff (anywhere on the page) to show the sign-in form again. */
@@ -67,6 +70,16 @@ function SignInForm({ onDone }: { onDone: () => void }) {
       <form className="gm-signin" onSubmit={(e) => void submit(e)} aria-labelledby="signin-title">
         <h1 id="signin-title">Staff sign-in</h1>
         <p className="gm-meta">Simulator access is limited to staff accounts.</p>
+        {!needsNew && (
+          <section className="gm-judge" aria-label="Judge account">
+            <p><strong>Judges:</strong> sign in with username <code>{JUDGE_LOGIN.username}</code> and
+              password <code>{JUDGE_LOGIN.password}</code>. All data here is fake demo data.</p>
+            <button type="button" className="gm-btn"
+              onClick={() => { setUsername(JUDGE_LOGIN.username); setPassword(JUDGE_LOGIN.password); }}>
+              Use judge account
+            </button>
+          </section>
+        )}
         {!needsNew && (
           <label>Username
             <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required />

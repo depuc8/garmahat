@@ -1,4 +1,4 @@
-"""Provision the Cognito test-bot for the API stack."""
+"""Provision a Cognito staff user (the test-bot or the public judge account) for the API stack."""
 
 import json
 from typing import Any
@@ -12,6 +12,7 @@ def handler(event: dict[str, Any], _context: object) -> None:
     """Create the test account idempotently and return only CloudFormation metadata."""
     properties = event["ResourceProperties"]
     pool_id = properties["UserPoolId"]
+    username = properties.get("Username", "test-bot")
     status = "SUCCESS"
     try:
         if event["RequestType"] != "Delete":
@@ -19,7 +20,7 @@ def handler(event: dict[str, Any], _context: object) -> None:
                 SecretId=properties["SecretArn"]
             )["SecretString"]
             cognito = boto3.client("cognito-idp")
-            user = {"UserPoolId": pool_id, "Username": "test-bot"}
+            user = {"UserPoolId": pool_id, "Username": username}
             try:
                 cognito.admin_create_user(
                     **user, TemporaryPassword=password, MessageAction="SUPPRESS"
@@ -37,7 +38,7 @@ def handler(event: dict[str, Any], _context: object) -> None:
         {
             "Status": status,
             "Reason": "Test bot provisioning failed" if status == "FAILED" else "Complete",
-            "PhysicalResourceId": f"{pool_id}/test-bot",
+            "PhysicalResourceId": f"{pool_id}/{username}",
             "StackId": event["StackId"],
             "RequestId": event["RequestId"],
             "LogicalResourceId": event["LogicalResourceId"],
